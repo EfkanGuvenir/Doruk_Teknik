@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f1a21">
+<title>Doruk Teknik</title>
+<style>
+/* Bu dosya şifrelenmez ve herkes görebilir. İçine gizli bilgi yazma. */
+:root { --zemin: #0f1a21; --yuzey: #16252e; --alan: #0b141a; --cizgi: #2c4350; --yol: #21394a; --yazi: #e4edf1; --soluk: #a3b7c1; --vurgu: #62b6cc; --vurgu-ust: #83cadc; --hata: #ff9f8f; --tamam: #8fd6a8; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--zemin); }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(23rem, 29rem) 1fr; background: var(--zemin); color: var(--yazi); font: 1rem/1.5 "Segoe UI", system-ui, sans-serif; }
+main { display: flex; flex-direction: column; justify-content: center; padding: 2.5rem; background: var(--yuzey); border-right: 1px solid var(--cizgi); }
+#arka { display: grid; place-items: center; padding: 6vmin; overflow: hidden; }
+#marka { width: 100%; max-height: 80vh; fill: none; stroke: var(--yol); stroke-width: .8; stroke-linejoin: round; stroke-linecap: round; }
+.akim { stroke: var(--vurgu); stroke-width: .3; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.aciliyor .akim { stroke-dashoffset: 0; transition: stroke-dashoffset .9s ease-out; }
+h1 { margin: 0 0 .4rem; font-size: 1.75rem; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+p { margin: 0; color: var(--soluk); }
+label { display: block; margin: 1.8rem 0 .4rem; font-weight: 600; }
+.satir { display: flex; background: var(--alan); border: 1px solid #54707f; border-radius: 4px; }
+.satir:focus-within { border-color: var(--vurgu); box-shadow: 0 0 0 3px #62b6cc4d; }
+#key { flex: 1; min-width: 0; border: 0; outline: 0; padding: .8rem; font: 1rem Consolas, Menlo, monospace; color: inherit; background: none; }
+#goster { border: 0; padding: 0 .9rem; background: none; color: var(--vurgu); font: inherit; cursor: pointer; }
+#goster:focus-visible { outline: 3px solid var(--vurgu); outline-offset: -3px; border-radius: 4px; }
+.secim { display: flex; align-items: center; gap: .6rem; margin: 1rem 0 0; font-weight: 400; cursor: pointer; }
+.secim input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--vurgu); }
+#gir { width: 100%; margin-top: 1.2rem; padding: .85rem; border: 0; border-radius: 4px; background: var(--vurgu); color: #07141a; font: inherit; font-weight: 600; cursor: pointer; }
+#gir:hover { background: var(--vurgu-ust); }
+button:focus-visible, .secim input:focus-visible { outline: 3px solid var(--yazi); outline-offset: 2px; }
+#gir:disabled { background: #3f6b79; color: var(--yazi); cursor: wait; }
+#mesaj { min-height: 3rem; margin-top: .9rem; color: var(--hata); }
+#duyuru { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--cizgi); white-space: pre-line; overflow-wrap: anywhere; }
+#uygulamalar { display: grid; gap: .6rem; margin: 1.8rem 0; }
+#uygulamalar button { padding: 1rem 1.1rem; border: 1px solid #41616f; border-radius: 4px; background: var(--alan); color: var(--yazi); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+#uygulamalar button:hover { border-color: var(--vurgu); background: #13232c; }
+#menu .baglanti { display: block; padding: .3rem 0; border: 0; background: none; color: var(--vurgu); font: inherit; cursor: pointer; }
+@media (max-width: 52rem) {
+  body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  #arka { order: -1; padding: 2.25rem 1.5rem; }
+  #marka { max-height: 26vh; }
+  main { justify-content: flex-start; padding: 1.75rem 1.5rem; border: 0; border-top: 1px solid var(--cizgi); }
+}
+@media (prefers-reduced-motion: reduce) { .aciliyor .akim { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <p id="bekle" role="status">Açılıyor</p>
+  <form id="form" autocomplete="off" hidden>
+    <h1>Key ile giriş</h1>
+    <p>Key'ini gir, sana tanımlı uygulama açılsın.</p>
+    <label for="key">Key</label>
+    <div class="satir">
+      <input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button id="goster" type="button" aria-pressed="false">Göster</button>
+    </div>
+    <label class="secim"><input id="hatirla" type="checkbox" checked> Bu cihazda hatırla</label>
+    <button id="gir" type="submit">Uygulamayı aç</button>
+    <p id="mesaj" role="alert"></p>
+  </form>
+  <div id="menu" hidden>
+    <h1>Bu cihazdaki key'ler</h1>
+    <p>Hangi uygulamayı açmak istiyorsun?</p>
+    <div id="uygulamalar"></div>
+    <button id="baska" class="baglanti" type="button">Başka key gir</button>
+    <button id="cikis" class="baglanti" type="button">Bu cihazdaki bütün key'leri unut</button>
+  </div>
+  <p id="duyuru" hidden></p>
+</main>
+<div id="arka"><svg id="marka" viewBox="-0.6 -0.6 29.2 15.4" role="img" aria-label="DORUK TEKNIK"><path d="M0 0H3L4 1V5L3 6H0ZM7 0H9L10 1V5L9 6H7L6 5V1ZM12 6V0H15L16 1V2L15 3H12M13.5 3L16 5.5V6M18 0V5L19 6H21L22 5V0M24 0V6M28 0L25 3L28 6M24 3H25M0 8.2H4M2 8.2V14.2M9.6 8.2H5.6V14.2H9.6M5.6 11.2H8.6M11.2 8.2V14.2M15.2 8.2L12.2 11.2L15.2 14.2M11.2 11.2H12.2M16.8 14.2V8.2L20.8 12.2M20.8 8.2V14.2M22.4 8.2V14.2M24 8.2V14.2M28 8.2L25 11.2L28 14.2M24 11.2H25"/><path class="akim" pathLength="1" d="M0 0H3L4 1V5L3 6H0ZM7 0H9L10 1V5L9 6H7L6 5V1ZM12 6V0H15L16 1V2L15 3H12M13.5 3L16 5.5V6M18 0V5L19 6H21L22 5V0M24 0V6M28 0L25 3L28 6M24 3H25M0 8.2H4M2 8.2V14.2M9.6 8.2H5.6V14.2H9.6M5.6 11.2H8.6M11.2 8.2V14.2M15.2 8.2L12.2 11.2L15.2 14.2M11.2 11.2H12.2M16.8 14.2V8.2L20.8 12.2M20.8 8.2V14.2M22.4 8.2V14.2M24 8.2V14.2M28 8.2L25 11.2L28 14.2M24 11.2H25"/></svg></div>
+<script>
+(function () {
+"use strict";
+const $ = (id) => document.getElementById(id);
+const BAGLANTI = "Siteye ulaşılamadı. İnternet bağlantını kontrol edip sayfayı yenile.";
+const YANLIS = "Key hatalı. Büyük/küçük harfleri ve tireleri kontrol et.";
+const tarih = (t) => new Date(t).toLocaleString("tr-TR", { dateStyle: "long", timeStyle: "short" });
+const mesaj = (m) => { $("mesaj").textContent = m; };
+const aciklama = (h) => h instanceof TypeError ? BAGLANTI : h.message;
+class KeyHatasi extends Error {}
+
+const metin = new TextEncoder();
+const yazi = (b) => new TextDecoder().decode(b);
+const coz64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const onaltilik = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const bekle = (ms) => new Promise((t) => setTimeout(t, ms));
+
+// Bağlantı kopması ve geçici sunucu hatalarında yeniden dener.
+async function al(adres, { sure = 60000, ...secenek } = {}, deneme = 3) {
+    for (let i = 1; ; i++) {
+        const dur = new AbortController(), saat = setTimeout(() => dur.abort(), sure);
+        try {
+            const y = await fetch(adres, { ...secenek, signal: dur.signal });
+            if (y.status < 500 || i >= deneme) return y;
+        } catch (h) { if (i >= deneme) throw new TypeError("baglanti", { cause: h }); }
+        finally { clearTimeout(saat); }
+        await bekle(700 * i);
+    }
+}
+
+// Key'den üç şey türetilir: ana anahtar, kilidin admin.json içindeki kimliği ve kilidi açan anahtar.
+const temelAnahtar = (key) => crypto.subtle.importKey("raw", metin.encode(key.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+const anaAnahtar = (temel, tuz, tekrar) => crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt: coz64(tuz), iterations: tekrar }, temel, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+const imza = (ana, ad) => crypto.subtle.sign("HMAC", ana, metin.encode(ad));
+const kilitKimligi = async (ana) => onaltilik((await imza(ana, "kimlik")).slice(0, 16));
+const aes = (ham) => crypto.subtle.importKey("raw", ham, "AES-GCM", false, ["encrypt", "decrypt"]);
+const ac = async (anahtar, p, tur) => new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: coz64(p.iv), additionalData: metin.encode(tur) }, anahtar, coz64(p.veri)));
+
+const akistan = async (baytlar, donusum) => new Uint8Array(await new Response(new Blob([baytlar]).stream().pipeThrough(donusum)).arrayBuffer());
+async function uygulamaCoz(paket, ham, id) {
+    const b = await ac(await aes(ham), paket, "uygulama3:" + id);
+    if (!paket.z) return yazi(b);
+    if (!self.DecompressionStream) throw new Error("Bu tarayıcı çok eski. Tarayıcını güncelle veya güncel bir Chrome, Edge, Firefox ya da Safari kullan.");
+    return yazi(await akistan(b, new DecompressionStream("gzip")));
+}
+
+// Bu cihazda hatırlama. Key'in yazısı saklanmaz, tarayıcıya dışarı aktarılamayan bir anahtar nesnesi konur.
+const KLASOR = location.pathname.replace(/[^/]*$/, "");
+function depo(yazma, is) {
+    return new Promise((tamam, hata) => {
+        const vt = indexedDB.open("key-girisi", 1);
+        vt.onupgradeneeded = () => vt.result.createObjectStore("anahtarlar");
+        vt.onerror = () => hata(vt.error);
+        vt.onsuccess = () => {
+            const islem = vt.result.transaction("anahtarlar", yazma ? "readwrite" : "readonly");
+            const istek = is(islem.objectStore("anahtarlar"));
+            const bit = (f, d) => () => { vt.result.close(); f(d()); };
+            islem.oncomplete = bit(tamam, () => istek.result);
+            islem.onabort = islem.onerror = bit(hata, () => islem.error);
+        };
+    });
+}
+const depoOku = (ad) => depo(false, (k) => k.get(KLASOR + ad));
+const depoYaz = (ad, deger) => depo(true, (k) => k.put(deger, KLASOR + ad));
+const depoSil = (ad) => depo(true, (k) => k.delete(KLASOR + ad));
+// Bu sitede hatırlanan giriş key'leri. "giris" önceki sürümden kalan tek kayıttır.
+async function girisleriOku() {
+    const adlar = (await depo(false, (k) => k.getAllKeys())).filter((a) => a === KLASOR + "giris" || a.startsWith(KLASOR + "giris:"));
+    return Promise.all(adlar.map(async (yer) => {
+        const d = await depo(false, (k) => k.get(yer));
+        return d instanceof CryptoKey ? { yer: "giris", dosya: "", ad: "", temel: d } : { yer: yer.slice(KLASOR.length), ...d };
+    }));
+}
+async function girisleriUnut() { for (const g of await girisleriOku()) await depoSil(g.yer); }
+
+// ---- admin.json: hangi key hangi uygulamayı açıyor (hepsi şifreli) ----
+let adminDosyasi = "admin.json";
+let fark = 0; // bilgisayarın saati ile sunucunun saati arasındaki fark
+const simdi = () => Date.now() + fark;
+async function girisAl() {
+    let y = await al(adminDosyasi, { cache: "no-cache" });
+    if (y.status === 404) { // önceki sürüm: yönetici henüz yeni sürümle kaydetmedi
+        const onceki = await al("giris.json", { cache: "no-cache" });
+        if (onceki.ok) { y = onceki; adminDosyasi = "giris.json"; }
+    }
+    if (y.status === 404) throw new Error("Site henüz hazır değil. Yönetici yonetim.html sayfasını açıp bir kez kaydetmeli.");
+    if (!y.ok) throw new TypeError("durum " + y.status);
+    const sunucu = Date.parse(y.headers.get("date") || "");
+    if (sunucu) fark = sunucu - Date.now();
+    const g = await y.json();
+    if (g.duyuru) { $("duyuru").textContent = g.duyuru; $("duyuru").hidden = false; }
+    return g;
+}
+const yukleme = girisAl();
+yukleme.catch(() => {});
+
+// Key'i dener. Doğruysa hangi uygulamayı açacağını ve ayarlarını döndürür.
+async function dene(kayit) {
+    const g = await yukleme;
+    if (!kayit.ana || kayit.tuz !== g.tuz || kayit.tekrar !== g.tekrar) {
+        kayit.ana = await anaAnahtar(kayit.temel, g.tuz, g.tekrar);
+        kayit.tuz = g.tuz; kayit.tekrar = g.tekrar;
+    }
+    const id = await kilitKimligi(kayit.ana), kilit = Object.hasOwn(g.kilitler, id) ? g.kilitler[id] : null;
+    if (id === g.yonetici) throw new KeyHatasi("Bu yönetici key'i. Onu yalnızca yonetim.html sayfasında kullan, buraya giriş key'ini yaz.");
+    if (!kilit) throw new KeyHatasi(YANLIS);
+    const o = JSON.parse(yazi(await ac(await aes(await imza(kayit.ana, "kilit")), kilit, "kilit3")));
+    if (o.durum === "duraklatildi") throw new KeyHatasi("Bu key duraklatılmış. Yöneticine başvur.");
+    if (o.durum === "atanmadi") throw new KeyHatasi("Bu key'e henüz uygulama tanımlanmamış. Yöneticine başvur.");
+    if (o.durum === "bitti" || (o.bit && simdi() >= o.bit)) throw new KeyHatasi(`Bu key'in süresi ${tarih(o.bit)} tarihinde doldu. Yöneticine başvur.`);
+    if (o.bas && simdi() < o.bas) throw new KeyHatasi(`Bu key ${tarih(o.bas)} tarihinde kullanıma açılacak.`);
+    return { ...o, kilit: id, icerik: g.uygulamalar[o.dosya] };
+}
+
+// Yalnızca bu key'in uygulaması indirilir. Sürüm değişmediyse tarayıcının önbelleğinden açılır.
+async function uygulamaAl(o) {
+    const adres = `${o.dosya}.json?v=${o.s}`;
+    for (let i = 0; i < 6; i++) {
+        const y = await al(adres, { cache: i ? "reload" : "force-cache" });
+        if (y.ok) {
+            const paket = await y.json().catch(() => null);
+            if (paket?.s === o.s) return uygulamaCoz(paket, coz64(o.a), o.u);
+        } else if (y.status !== 404) throw new TypeError("durum " + y.status);
+        // Yeni sürüm yayınlanırken iki dosya kısa süre farklı olabilir.
+        $("gir").textContent = $("bekle").textContent = "Site güncelleniyor, bekleniyor";
+        await bekle(4000);
+    }
+    throw new Error("Site şu an güncelleniyor. Bir dakika sonra sayfayı yenile.");
+}
+
+// ---- Açılan uygulamanın içine eklenen yardımcı: süre, filigran, erişim ve sürüm takibi ----
+function yardimci(v) {
+    const kutu = document.createElement("div");
+    kutu.style.cssText = "all:initial";
+    const kok = kutu.attachShadow({ mode: "closed" });
+    document.documentElement.appendChild(kutu);
+    if (v.filigran) {
+        const kacis = v.filigran.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220"><text x="180" y="110" text-anchor="middle" transform="rotate(-24 180 110)" font-family="sans-serif" font-size="19" fill="#808080" fill-opacity=".2">' + kacis + "</text></svg>";
+        const f = document.createElement("div");
+        f.style.cssText = "position:fixed;inset:0;z-index:2147483646;pointer-events:none;background-image:url(\"data:image/svg+xml," + encodeURIComponent(svg) + "\")";
+        kok.append(f);
+    }
+    const serit = document.createElement("div");
+    serit.setAttribute("role", "status");
+    serit.style.cssText = "display:none;position:fixed;left:12px;bottom:12px;z-index:2147483647;max-width:calc(100vw - 24px);box-sizing:border-box;align-items:center;gap:14px;padding:10px 14px;border:1px solid #41616f;border-radius:4px;background:#16252e;color:#e4edf1;font:15px/1.4 'Segoe UI',system-ui,sans-serif";
+    kok.append(serit);
+    const goster = (yazi, ...dugmeler) => {
+        serit.replaceChildren(yazi, ...dugmeler.map(([ad, is]) => {
+            const d = document.createElement("button");
+            d.type = "button"; d.textContent = ad; d.onclick = is;
+            d.style.cssText = "border:0;background:none;color:#62b6cc;font:inherit;font-weight:600;cursor:pointer;padding:4px;white-space:nowrap";
+            return d;
+        }));
+        serit.style.display = "flex";
+    };
+    const kapat = ["Kapat", () => { serit.style.display = "none"; }];
+    let kademe = 9, sonBakis = Date.now(), kapandi = false, surumSoylendi = false;
+    const sureBak = () => {
+        const dk = (v.bit - (Date.now() + v.fark)) / 60000;
+        if (dk <= 0) { location.reload(); return; }
+        const yeni = dk <= 5 ? 1 : dk <= 60 ? 2 : dk <= 4320 ? 3 : 9;
+        if (yeni >= kademe || kapandi) return;
+        kademe = yeni;
+        goster(yeni === 1 ? "Key'inin süresi 5 dakika içinde doluyor. İşini kaydet."
+            : yeni === 2 ? "Key'inin süresi 1 saat içinde doluyor."
+            : dk < 1440 ? "Key'inin süresi " + Math.ceil(dk / 60) + " saat içinde doluyor."
+            : "Key'inin süresi " + Math.ceil(dk / 1440) + " gün içinde doluyor.", kapat);
+    };
+    if (v.bit) { sureBak(); setInterval(sureBak, 5000); }
+    // Yönetici key'i kapatırsa veya uygulamayı güncellerse açık sayfa bunu birkaç dakikada öğrenir.
+    const siteBak = async () => {
+        if (kapandi || document.hidden || Date.now() - sonBakis < v.aralik) return;
+        sonBakis = Date.now();
+        let g;
+        try { const y = await fetch(v.giris, { cache: "no-cache" }); if (!y.ok) return; g = await y.json(); } catch { return; }
+        const kilit = g.kilitler && g.kilitler[v.kilit];
+        if (g.kilitler && (!kilit || kilit.kapali)) {
+            kapandi = true;
+            goster("Bu key'in erişimi kapatıldı. Sayfa 30 saniye içinde kapanacak, işini kaydet.");
+            setTimeout(() => location.reload(), 30000);
+        } else if (!surumSoylendi && g.uygulamalar && g.uygulamalar[v.dosya] && g.uygulamalar[v.dosya] !== v.icerik) {
+            surumSoylendi = true;
+            goster("Uygulamanın yeni sürümü var.", ["Yenile", () => location.reload()], kapat);
+        }
+    };
+    setInterval(siteBak, Math.min(15000, v.aralik));
+    document.addEventListener("visibilitychange", siteBak);
+}
+
+async function uygulamayiYaz(o) {
+    const v = { bit: o.bit || 0, fark, filigran: o.filigran ? o.ad : "", kilit: o.kilit, dosya: o.dosya, icerik: o.icerik, giris: new URL(adminDosyasi, location.href).href, aralik: 300000 };
+    const html = await uygulamaAl(o) + `<script>(${yardimci})(${JSON.stringify(v).replace(/</g, "\\u003c")})<\/script>`;
+    history.replaceState(null, "", KLASOR + "?ac=" + o.dosya);
+    document.open();
+    document.write(html);
+    document.close();
+}
+
+// ---- Ekranlar ----
+function ekran(ad, m = "") {
+    document.body.classList.toggle("aciliyor", ad === "bekle");
+    for (const e of ["bekle", "form", "menu"]) $(e).hidden = e !== ad;
+    if (ad === "form") { mesaj(m); $("key").focus(); }
+}
+const anahtarKaydi = (o, k) => ({ dosya: o.dosya, ad: o.uygAd, temel: k.temel, ana: k.ana, tuz: k.tuz, tekrar: k.tekrar });
+async function hatirla(o, k, eskiYer) {
+    try {
+        if (eskiYer && eskiYer !== "giris:" + o.dosya) await depoSil(eskiYer);
+        await (k ? depoYaz("giris:" + o.dosya, anahtarKaydi(o, k)) : depoSil("giris:" + o.dosya));
+    } catch { /* gizli pencere olabilir */ }
+}
+async function hatirlananiAc(k) {
+    ekran("bekle");
+    try {
+        const onceki = k.ana, o = await dene(k);
+        if (!o.hatirla) { await hatirla(o, null, k.yer); return ekran("form", "Bu key cihazda hatırlanamaz. Her girişte yeniden yazman gerekir."); }
+        if (k.ana !== onceki || k.dosya !== o.dosya || k.ad !== o.uygAd) await hatirla(o, k, k.yer);
+        await uygulamayiYaz(o);
+    } catch (h) { ekran("form", h.message === YANLIS ? "Bu cihazda hatırlanan key artık geçerli değil. Yeni key'ini yaz." : aciklama(h)); }
+}
+
+(async function () {
+    if (!window.crypto || !crypto.subtle) return ekran("form", "Bu sayfa yalnızca https:// adresinden açılır.");
+    const p = new URLSearchParams(location.search);
+    if (p.has("cikis")) {
+        try { await girisleriUnut(); } catch { /* saklanmış bir şey yok */ }
+        history.replaceState(null, "", KLASOR);
+        return ekran("form", "Çıkış yapıldı. Bu cihaz artık key hatırlamıyor.");
+    }
+    let liste = [];
+    try { liste = await girisleriOku(); } catch { /* gizli pencere olabilir */ }
+    const istenen = p.get("ac");
+    const k = istenen ? liste.find((x) => x.dosya === istenen) || liste.find((x) => !x.dosya) : liste.length === 1 ? liste[0] : null;
+    if (k) return hatirlananiAc(k);
+    if (istenen || !liste.length) {
+        ekran("form");
+        yukleme.catch((h) => mesaj(aciklama(h)));
+        return;
+    }
+    $("uygulamalar").replaceChildren(...liste.map((x) => {
+        const d = document.createElement("button");
+        d.type = "button"; d.textContent = x.ad || "Önceki key";
+        d.addEventListener("click", () => hatirlananiAc(x));
+        return d;
+    }));
+    ekran("menu");
+})();
+
+$("baska").addEventListener("click", () => ekran("form"));
+$("cikis").addEventListener("click", () => { location.search = "?cikis"; });
+$("goster").addEventListener("click", function () {
+    const gizli = $("key").type === "password";
+    $("key").type = gizli ? "text" : "password";
+    this.textContent = gizli ? "Gizle" : "Göster";
+    this.setAttribute("aria-pressed", String(gizli));
+    $("key").focus();
+});
+$("form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const key = $("key").value.trim();
+    mesaj("");
+    if (!key) { mesaj("Önce key'i yaz."); $("key").focus(); return; }
+    if (!window.crypto || !crypto.subtle) { mesaj("Bu sayfa yalnızca https:// adresinden açılır."); return; }
+    $("gir").disabled = true;
+    $("gir").textContent = "Açılıyor";
+    document.body.classList.add("aciliyor");
+    try {
+        const k = { temel: await temelAnahtar(key) }, o = await dene(k);
+        await hatirla(o, $("hatirla").checked && o.hatirla ? k : null);
+        await uygulamayiYaz(o);
+    } catch (h) {
+        document.body.classList.remove("aciliyor");
+        $("gir").disabled = false;
+        $("gir").textContent = "Uygulamayı aç";
+        mesaj(aciklama(h));
+        $("key").select();
+    }
+});
+})();
+</script>
+</body>
+</html>
