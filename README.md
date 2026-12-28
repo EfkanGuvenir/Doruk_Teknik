@@ -1,1 +1,1 @@
-# Doruk-Teknik
+# Doruk Teknik
