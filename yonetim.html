@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <!-- Bu sayfa yalnızca kendi sitesiyle ve GitHub API ile konuşabilir. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nzLwN79lqLNnw6gaKSVdWzdDGVT4G4dhmMMlGKGBk6g='; style-src 'sha256-ACX9Uif+2NP9MFcNvj1WBtr7ITCv4lkMeWnMuUxW1mc='; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types baslik">
 <meta name="theme-color" content="#16252e">
 <title>Site yönetimi, Doruk Teknik</title>
 <style>
@@ -142,7 +142,7 @@ legend { padding: 0; margin-bottom: .5rem; }
       </div>
       <div id="toplu-islem" hidden>
         <strong id="secili"></strong>
-        <select id="ti-uyg" aria-label="Seçilen key'lere uygulama ata"></select>
+        <select id="ti-uyg" aria-label="Seçilen key'lere uygulama ekle veya çıkar"></select>
         <button class="ikinci kucuk" type="button" data-islem="uzat">+1 ay uzat</button>
         <button class="ikinci kucuk" type="button" data-islem="duraklat">Duraklat</button>
         <button class="ikinci kucuk" type="button" data-islem="ac">Yeniden aç</button>
@@ -154,11 +154,12 @@ legend { padding: 0; margin-bottom: .5rem; }
         <tbody id="satirlar"></tbody>
       </table>
       <p id="key-yok" class="soluk" hidden></p>
+      <button id="daha" class="ikinci" type="button" hidden></button>
     </section>
 
     <section>
       <h2>Uygulamalar</h2>
-      <p>Her uygulama repoda kendi dosyasında, kendi şifresiyle durur. Bir key yalnızca bağlı olduğu uygulamayı açar. Dosya adını herkes görebilir, içeriğini göremez.</p>
+      <p>Her uygulama repoda kendi dosyasında, kendi şifresiyle durur. Bir key yalnızca kendisine atanan uygulamaları açar. Dosya adını herkes görebilir, içeriğini göremez.</p>
       <table>
         <thead><tr><th>Ad</th><th>Dosya adı</th><th>Boyut</th><th>Bağlı key</th><th></th></tr></thead>
         <tbody id="uygulamalar"></tbody>
@@ -186,6 +187,7 @@ legend { padding: 0; margin-bottom: .5rem; }
       <h2>GitHub bağlantısı</h2>
       <label class="alan">Repo <input id="repo" class="kod" placeholder="kullaniciadi/repo-adi" autocapitalize="none" spellcheck="false"></label>
       <label class="alan">GitHub token <input id="token" class="kod" type="password" autocomplete="off" spellcheck="false"></label>
+      <p id="token-uyari" class="uyari" hidden>Bu eski tip token bütün repolarına erişebilir. Aşağıdaki adımlarla yalnızca bu repo için yeni token al.</p>
       <label class="secim"><input id="token-sakla" type="checkbox"> Token'ı da yönetim dosyasında şifreli sakla, bir daha sorma.</label>
       <details>
         <summary>Token nasıl alınır?</summary>
@@ -217,7 +219,11 @@ legend { padding: 0; margin-bottom: .5rem; }
   <form id="key-form" autocomplete="off" novalidate>
     <h2 id="kp-baslik"></h2>
     <label class="alan">Kime ait <input id="kp-ad" maxlength="60"><span class="ipucu">Bu adı key sahibi de görebilir. Özel bilgiyi not alanına yaz.</span></label>
-    <label class="alan">Açacağı uygulama <select id="kp-uyg"></select></label>
+    <fieldset>
+      <legend>Açacağı uygulamalar</legend>
+      <div id="kp-uyg"></div>
+      <span class="ipucu">Birden fazla seçersen kişiye her girişte hangisini açacağı sorulur.</span>
+    </fieldset>
     <label class="alan" for="kp-key">Key
       <span class="yanyana"><input id="kp-key" class="kod" autocapitalize="none" spellcheck="false"><button id="kp-uret" class="ikinci" type="button">Yenisini üret</button></span>
     </label>
@@ -260,7 +266,10 @@ legend { padding: 0; margin-bottom: .5rem; }
       <label class="alan">Kaç tane <input id="tp-adet" type="number" min="1" max="100" value="10"><span class="ipucu">En fazla 100</span></label>
       <label class="alan">Ad <input id="tp-ad" maxlength="50" value="Müşteri"><span class="ipucu">Sonuna sıra numarası eklenir.</span></label>
     </div>
-    <label class="alan">Açacağı uygulama <select id="tp-uyg"></select></label>
+    <fieldset>
+      <legend>Açacakları uygulamalar</legend>
+      <div id="tp-uyg"></div>
+    </fieldset>
     <label class="alan">Süre
       <select id="tp-sure"><option value="">Süresiz</option><option value="1g">1 gün</option><option value="7g">1 hafta</option><option value="1a" selected>1 ay</option><option value="3a">3 ay</option><option value="12a">1 yıl</option></select>
       <span class="ipucu">Süre şimdi başlar.</span>
@@ -273,10 +282,11 @@ legend { padding: 0; margin-bottom: .5rem; }
 <script>
 (function () {
 "use strict";
-const TEKRAR = 600000;
 const EN_KISA = 16;
 const GUN = 86400000;
 const EN_BUYUK = 30 * 1048576;
+const SAYFA = 100;                                // listede bir kerede çizilen key sayısı
+const BOS_SURE = 15 * 60000;                      // yönetici key'i hatırlanmıyorsa bu kadar boş kalan panel kapanır
 const ADMIN = "admin.json";                       // key kilitleri ve şifreli yönetim bilgisi
 const ONCEKILER = ["yonetim.json", "kasa.json"];  // önceki sürümlerin dosyaları, ilk kayıtta silinir
 const AYRILMIS = ["admin", "yonetim", "giris", "kasa", "package", "package-lock", "manifest", "index"];
@@ -304,17 +314,31 @@ class Hata extends Error {}
 
 const metin = new TextEncoder();
 const yazi = (b) => new TextDecoder().decode(b);
-const coz64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const onaltilik = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const bekle = (ms) => new Promise((t) => setTimeout(t, ms));
+// Tarayıcının kendi base64 çözücüsü varsa o kullanılır, büyük uygulamalarda çok daha hızlıdır.
+function coz64(s) {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
+    const h = atob(s), d = new Uint8Array(h.length);
+    for (let i = 0; i < h.length; i++) d[i] = h.charCodeAt(i);
+    return d;
+}
 
-// Bağlantı kopması ve geçici sunucu hatalarında yeniden dener.
+// Sayfa başka bir sitenin çerçevesinde açılırsa çalışmaz. Böylece görünmez çerçeveyle tıklama çalınamaz.
+function cercevede() {
+    if (self === top) return false;
+    const a = Object.assign(document.createElement("a"), { href: location.href, target: "_blank", rel: "noopener", textContent: "Siteyi yeni sekmede aç" });
+    document.body.replaceChildren("Bu sayfa başka bir sitenin içinde açılamaz. ", a);
+    return true;
+}
+
+// Bağlantı kopması ve geçici sunucu hatalarında yeniden dener. Yanıtın tamamı inmeden bitmiş sayılmaz.
 async function al(adres, { sure = 60000, ...secenek } = {}, deneme = 3) {
     for (let i = 1; ; i++) {
         const dur = new AbortController(), saat = setTimeout(() => dur.abort(), sure);
         try {
             const y = await fetch(adres, { ...secenek, signal: dur.signal });
-            if (y.status < 500 || i >= deneme) return y;
+            if (y.status < 500 || i >= deneme) return new Response(await y.arrayBuffer(), { status: y.status, headers: y.headers });
         } catch (h) { if (i >= deneme) throw new TypeError("baglanti", { cause: h }); }
         finally { clearTimeout(saat); }
         await bekle(700 * i);
@@ -322,21 +346,25 @@ async function al(adres, { sure = 60000, ...secenek } = {}, deneme = 3) {
 }
 
 // Key'den üç şey türetilir: ana anahtar, kilidin admin.json içindeki kimliği ve kilidi açan anahtar.
+const EN_AZ_TEKRAR = 600000; // dosya değiştirilip key denemek ucuzlatılamasın
 const temelAnahtar = (key) => crypto.subtle.importKey("raw", metin.encode(key.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
-const anaAnahtar = (temel, tuz, tekrar) => crypto.subtle.deriveKey(
-    { name: "PBKDF2", hash: "SHA-256", salt: coz64(tuz), iterations: tekrar }, temel, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+async function anaAnahtar(temel, tuz, tekrar) {
+    if (!(tekrar >= EN_AZ_TEKRAR)) throw new Error("admin.json güvenli değil: tekrar sayısı düşürülmüş.");
+    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: coz64(tuz), iterations: tekrar }, temel, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+}
 const imza = (ana, ad) => crypto.subtle.sign("HMAC", ana, metin.encode(ad));
 const kilitKimligi = async (ana) => onaltilik((await imza(ana, "kimlik")).slice(0, 16));
 const aes = (ham) => crypto.subtle.importKey("raw", ham, "AES-GCM", false, ["encrypt", "decrypt"]);
 const ac = async (anahtar, p, tur) => new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: coz64(p.iv), additionalData: metin.encode(tur) }, anahtar, coz64(p.veri)));
 
 const akistan = async (baytlar, donusum) => new Uint8Array(await new Response(new Blob([baytlar]).stream().pipeThrough(donusum)).arrayBuffer());
-async function uygulamaCoz(paket, ham, id) {
-    const b = await ac(await aes(ham), paket, "uygulama3:" + id);
-    if (!paket.z) return yazi(b);
+async function sikistir(baytlar) { return self.CompressionStream ? { b: await akistan(baytlar, new CompressionStream("gzip")), z: 1 } : { b: baytlar, z: 0 }; }
+async function genislet(baytlar, z) {
+    if (!z) return baytlar;
     if (!self.DecompressionStream) throw new Error("Bu tarayıcı çok eski. Tarayıcını güncelle veya güncel bir Chrome, Edge, Firefox ya da Safari kullan.");
-    return yazi(await akistan(b, new DecompressionStream("gzip")));
+    return akistan(baytlar, new DecompressionStream("gzip"));
 }
+const uygulamaCoz = async (paket, ham, id) => yazi(await genislet(await ac(await aes(ham), paket, "uygulama3:" + id), paket.z));
 
 // Bu cihazda hatırlama. Key'in yazısı saklanmaz, tarayıcıya dışarı aktarılamayan bir anahtar nesnesi konur.
 const KLASOR = location.pathname.replace(/[^/]*$/, "");
@@ -347,9 +375,9 @@ function depo(yazma, is) {
         vt.onerror = () => hata(vt.error);
         vt.onsuccess = () => {
             const islem = vt.result.transaction("anahtarlar", yazma ? "readwrite" : "readonly");
-            const istek = is(islem.objectStore("anahtarlar"));
+            const sonuc = is(islem.objectStore("anahtarlar"));
             const bit = (f, d) => () => { vt.result.close(); f(d()); };
-            islem.oncomplete = bit(tamam, () => istek.result);
+            islem.oncomplete = bit(tamam, () => Array.isArray(sonuc) ? sonuc.map((i) => i.result) : sonuc.result);
             islem.onabort = islem.onerror = bit(hata, () => islem.error);
         };
     });
@@ -357,20 +385,21 @@ function depo(yazma, is) {
 const depoOku = (ad) => depo(false, (k) => k.get(KLASOR + ad));
 const depoYaz = (ad, deger) => depo(true, (k) => k.put(deger, KLASOR + ad));
 const depoSil = (ad) => depo(true, (k) => k.delete(KLASOR + ad));
-// Bu sitede hatırlanan giriş key'leri. "giris" önceki sürümden kalan tek kayıttır.
+// Bu sitede hatırlanan giriş key'leri ("giris:..."). Yalnız "giris" önceki sürümden kalan tek kayıttır.
+const GIRISLER = () => IDBKeyRange.bound(KLASOR + "giris", KLASOR + "giris:\uffff");
 async function girisleriOku() {
-    const adlar = (await depo(false, (k) => k.getAllKeys())).filter((a) => a === KLASOR + "giris" || a.startsWith(KLASOR + "giris:"));
-    return Promise.all(adlar.map(async (yer) => {
-        const d = await depo(false, (k) => k.get(yer));
-        return d instanceof CryptoKey ? { yer: "giris", dosya: "", ad: "", temel: d } : { yer: yer.slice(KLASOR.length), ...d };
-    }));
+    const [adlar, degerler] = await depo(false, (k) => [k.getAllKeys(GIRISLER()), k.getAll(GIRISLER())]);
+    return adlar.map((yer, i) => degerler[i] instanceof CryptoKey ? { yer: "giris", temel: degerler[i] } : { ...degerler[i], yer: yer.slice(KLASOR.length) });
 }
-async function girisleriUnut() { for (const g of await girisleriOku()) await depoSil(g.yer); }
+const girisleriUnut = () => depo(true, (k) => k.delete(GIRISLER()));
+
+if (cercevede()) return;
 
 // ------------------------------------------------------------ yardımcılar
 const simdi = () => Date.now() + fark;
 function yaz64(b) {
     const d = new Uint8Array(b);
+    if (d.toBase64) return d.toBase64();
     let s = "";
     for (let i = 0; i < d.length; i += 32768) s += String.fromCharCode.apply(null, d.subarray(i, i + 32768));
     return btoa(s);
@@ -401,7 +430,8 @@ function oge(etiket, ozellikler, ...cocuklar) {
     return e;
 }
 const dugme = (ad, sinif, is) => { const d = oge("button", { type: "button", className: "ikinci kucuk " + sinif, textContent: ad }); d.addEventListener("click", () => is(d)); return d; };
-const tarih = (t) => new Date(t).toLocaleString("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const tarihBicimi = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const tarih = (t) => tarihBicimi.format(t);
 const kucuk = (s) => s.toLocaleLowerCase("tr");
 const boyutYaz = (b) => b > 1000 * 1024 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
 // datetime-local kutusu ile zaman arasında çeviri (bu bilgisayarın saat dilimi)
@@ -440,13 +470,13 @@ function cihazBilgi() {
 }
 
 // ------------------------------------------------------------ key durumu
-const uygulamasi = (k) => durum.uygulamalar.find((u) => u.id === k.uyg);
+const uygulamalari = (k) => durum.uygulamalar.filter((u) => k.uyg.includes(u.id));
 const acikMi = (k) => ["aktif", "yakin", "bekliyor"].includes(keyDurumu(k));
 function keyDurumu(k) {
     const t = simdi();
     if (k.duraklat) return "duraklatildi";
     if (k.bit && k.bit <= t) return "bitti";
-    if (!uygulamasi(k)) return "atanmadi";
+    if (!uygulamalari(k).length) return "atanmadi";
     if (k.bas && k.bas > t) return "bekliyor";
     if (k.bit && k.bit - t <= 7 * GUN) return "yakin";
     return "aktif";
@@ -467,7 +497,7 @@ function durumYazisi(k) {
         default: return ["Aktif", "tamam"];
     }
 }
-const yeniKey = (o) => ({ id: kimlik(), ad: "", key: keyUret(), not: "", olusturma: simdi(), bas: null, bit: null, duraklat: false, hatirla: true, filigran: false, uyg: null, ...o });
+const yeniKey = (o) => ({ id: kimlik(), ad: "", key: keyUret(), not: "", olusturma: simdi(), bas: null, bit: null, duraklat: false, hatirla: true, filigran: false, uyg: [], ...o }); // uyg: açabileceği uygulamaların kimlikleri
 
 // ------------------------------------------------------------ dosya adları
 function dosyaAdi(ad) {
@@ -489,14 +519,28 @@ async function kapat(anahtar, veri, tur) {
     return { iv: yaz64(iv), veri: yaz64(s) };
 }
 // Key'den türetilen anahtar yönetim dosyasında (şifreli) saklanır, böylece kayıtta yalnızca yeni key'ler hesaplanır.
+const hesaplanan = new Map(); // key yazısı → süren hesap. Aynı key iki kez hesaplanmaz.
 async function kilitBilgisi(k) {
-    if (k.t?.tuz !== durum.tuz) {
-        const ana = await anaAnahtar(await temelAnahtar(k.key), durum.tuz, durum.tekrar);
-        k.t = { tuz: durum.tuz, id: await kilitKimligi(ana), a: yaz64(await imza(ana, "kilit")) };
-        delete k.kilit;
-    }
-    return k.t;
+    if (k.t) return;
+    const { key } = k;
+    if (!hesaplanan.has(key)) hesaplanan.set(key, (async () => {
+        const ana = await anaAnahtar(await temelAnahtar(key), durum.tuz, durum.tekrar);
+        return { id: await kilitKimligi(ana), a: yaz64(await imza(ana, "kilit")) };
+    })().finally(() => setTimeout(() => hesaplanan.delete(key), 0)));
+    const t = await hesaplanan.get(key);
+    if (k.key === key && !k.t) { k.t = t; delete k.kilit; } // hesap sürerken key değiştirilmiş olabilir
 }
+// Yeni key'ler eklenir eklenmez arka planda hesaplanır, kaydederken beklenmez.
+let arkaPlan = false;
+async function onHesapla() {
+    if (arkaPlan) return;
+    arkaPlan = true;
+    try { for (let k; (k = durum.keyler.find((x) => !x.t));) await kilitBilgisi(k); }
+    catch (h) { console.warn("Ön hesap yapılamadı, kayıt sırasında yapılacak", h); }
+    finally { arkaPlan = false; }
+}
+// Kilidin boyu key'in uygulama sayısını veya ad uzunluğunu belli etmesin diye 128'in katına tamamlanır.
+function dolgula(s) { const n = metin.encode(s).length; return s + " ".repeat((128 - n % 128) % 128); }
 const ozet = async (s) => onaltilik(await crypto.subtle.digest("SHA-256", typeof s === "string" ? metin.encode(s) : s)).slice(0, 32);
 async function gitSha(s) {
     const icerik = typeof s === "string" ? metin.encode(s) : s, bas = metin.encode(`blob ${icerik.length}\0`);
@@ -513,9 +557,9 @@ async function hazirla(oku) {
     const yoneticiId = await kilitKimligi(yonetici);
 
     let biten = 0;
-    const hesap = durum.keyler.filter((k) => k.t?.tuz !== durum.tuz).length;
+    const hesap = durum.keyler.filter((k) => !k.t).length;
     await sirayla(durum.keyler, 6, async (k) => {
-        const yeni = k.t?.tuz !== durum.tuz;
+        const yeni = !k.t;
         await kilitBilgisi(k);
         if (yeni) bildir(`Key'ler şifreleniyor: ${++biten} / ${hesap}`);
         if (k.t.id === yoneticiId) throw new Hata(`"${k.ad}" için yönetici key'i yazılmış. Giriş key'i farklı olmalı.`);
@@ -523,16 +567,17 @@ async function hazirla(oku) {
 
     const uygulamalar = [];
     for (const u of durum.uygulamalar) {
-        const { yeni, ...n } = u;
-        n.verilen = durum.keyler.filter((k) => k.uyg === u.id && acikMi(k)).map((k) => k.id);
-        const kapatilan = (u.verilen || []).some((id) => !n.verilen.includes(id));
+        const { yeni, ...n } = u, acikKeyler = new Set();
+        for (const k of durum.keyler) if (k.uyg.includes(u.id) && acikMi(k)) acikKeyler.add(k.id);
+        n.verilen = [...acikKeyler];
+        const kapatilan = (u.verilen || []).some((id) => !acikKeyler.has(id));
         if (yeni !== undefined || kapatilan) {
             bildir(`"${u.ad}" şifreleniyor.`);
-            let ham, z = 1;
+            let ham, z;
             if (yeni !== undefined) {
                 ham = metin.encode(yeni);
                 n.boyut = ham.length; n.c = kimlik();
-                if (self.CompressionStream) ham = await akistan(ham, new CompressionStream("gzip")); else z = 0;
+                ({ b: ham, z } = await sikistir(ham));
             } else {
                 const p = JSON.parse(await oku(u.yol + ".json"));
                 if (p.s !== u.s) throw new Hata(`${u.yol}.json bu sayfada açık olandan farklı. Bir iki dakika bekleyip sayfayı yenile.`);
@@ -551,23 +596,28 @@ async function hazirla(oku) {
 
     const kilitler = {}, keyler = [];
     for (const k of durum.keyler) {
-        const d = keyDurumu(k), u = uygulamalar.find((x) => x.id === k.uyg);
-        const bilgi = JSON.stringify(acikMi(k)
-            ? { dosya: u.dosya, u: u.id, uygAd: u.ad, a: u.a, s: u.s, ad: k.ad, bas: k.bas, bit: k.bit, hatirla: k.hatirla, filigran: k.filigran }
-            : { durum: d, bit: k.bit });
+        const d = keyDurumu(k), acik = acikMi(k), us = uygulamalar.filter((x) => k.uyg.includes(x.id)), u = us[0];
+        const ayar = { ad: k.ad, bas: k.bas, bit: k.bit, hatirla: k.hatirla, filigran: k.filigran };
+        const bilgi = dolgula(JSON.stringify(acik
+            ? us.length === 1 ? { dosya: u.dosya, u: u.id, uygAd: u.ad, a: u.a, s: u.s, ...ayar }
+                : { uyg: us.map((x) => ({ dosya: x.dosya, u: x.id, ad: x.ad, a: x.a, s: x.s })), ...ayar }
+            : { durum: d, bit: k.bit }));
         const o = await ozet(bilgi);
         const kilit = k.kilit?.o === o ? k.kilit : { o, ...await kapat(await aes(coz64(k.t.a)), metin.encode(bilgi), "kilit3") };
-        kilitler[k.t.id] = { iv: kilit.iv, veri: kilit.veri, ...(acikMi(k) ? {} : { kapali: 1 }) };
+        kilitler[k.t.id] = { iv: kilit.iv, veri: kilit.veri, ...(acik ? {} : { kapali: 1 }) };
         keyler.push({ ...k, kilit });
     }
     // Kimliğe göre sıralanır, dosyadaki sıra key'lerin eklenme sırasını göstermez.
     const sirali = Object.fromEntries(Object.entries(kilitler).sort(([a], [b]) => a < b ? -1 : 1));
 
     const adlar = [ADMIN, ...uygulamalar.map((u) => u.dosya + ".json")];
-    const gizli = { keyler, uygulamalar, token: durum.token, repo: durum.repo, duyuru: durum.duyuru, sonKayit: an, dosyalar: adlar };
-    dosyalar.set(ADMIN, JSON.stringify({ surum: 4, tekrar: durum.tekrar, tuz: durum.tuz, duyuru: durum.duyuru, yonetici: yoneticiId,
-        uygulamalar: Object.fromEntries(uygulamalar.map((u) => [u.dosya, u.c])), kilitler: sirali,
-        yonetim: await kapat(await aes(await imza(yonetici, "yonetim")), metin.encode(JSON.stringify(gizli)), "yonetim3") }));
+    // Kilitler dosyada zaten açıkta durduğu için şifreli bölüme ikinci kez yazılmaz, yalnızca özeti konur.
+    const gizli = { keyler: keyler.map(({ kilit, t, ...k }) => ({ ...k, t: { id: t.id, a: t.a }, o: kilit.o })), uygulamalar, token: durum.token, repo: durum.repo, duyuru: durum.duyuru, sonKayit: an, dosyalar: adlar };
+    const yonetimAnahtari = await aes(await imza(yonetici, "yonetim")), gizliYazi = JSON.stringify(gizli), { b, z } = await sikistir(metin.encode(gizliYazi));
+    const yonetim = { z, ...await kapat(yonetimAnahtari, b, "yonetim3") };
+    if (yazi(await genislet(await ac(yonetimAnahtari, yonetim, "yonetim3"), z)) !== gizliYazi) throw new Hata("Sağlama başarısız, kaydedilmedi.");
+    dosyalar.set(ADMIN, JSON.stringify({ surum: 6, tekrar: durum.tekrar, tuz: durum.tuz, duyuru: durum.duyuru, yonetici: yoneticiId,
+        uygulamalar: Object.fromEntries(uygulamalar.map((u) => [u.dosya, u.c])), kilitler: sirali, yonetim }));
     const silinecek = durum.dosyalar.filter((ad) => !adlar.includes(ad));
     return { dosyalar, silinecek, an, adlar, keyler, uygulamalar };
 }
@@ -585,11 +635,18 @@ async function yonetimAc(paket, temel) {
     try {
         if (paket.surum >= 3) {
             const ana = await anaAnahtar(temel, paket.tuz, paket.tekrar);
-            const g = JSON.parse(yazi(await ac(await aes(await imza(ana, "yonetim")), paket.surum === 3 ? paket : paket.yonetim, "yonetim3")));
+            const p = paket.surum === 3 ? paket : paket.yonetim;
+            const g = JSON.parse(yazi(await genislet(await ac(await aes(await imza(ana, "yonetim")), p, "yonetim3"), p.z)));
             for (const u of g.uygulamalar) if (u.dosya === "admin") u.dosya = "admin-uygulama"; // ad artık ayrılmış
+            for (const k of g.keyler) {
+                if (!Array.isArray(k.uyg)) k.uyg = k.uyg ? [k.uyg] : []; // önceden tek uygulama vardı
+                const acikta = paket.kilitler?.[k.t?.id];
+                if (k.o && acikta) k.kilit = { o: k.o, iv: acikta.iv, veri: acikta.veri };
+                delete k.o;
+            }
             return { yonetici: temel, tuz: paket.tuz, tekrar: paket.tekrar, ...g };
         }
-    } catch { throw new Hata("Yönetici key'i hatalı."); }
+    } catch (h) { throw new Hata(paket.tekrar >= EN_AZ_TEKRAR ? "Yönetici key'i hatalı." : h.message); }
 
     let g;
     try {
@@ -604,10 +661,9 @@ async function yonetimAc(paket, temel) {
     durum = yeni; // bosDosyaAdi listeye bakar
     for (const u of eski) { const ad = u.ad || baslik(u.html) || "Uygulama"; yeni.uygulamalar.push(uygulamaYap(ad, u.html, u.id)); }
     durum = onceki;
-    // Eskiden bir key birden fazla uygulama açabiliyordu. Tek uygulama belliyse o atanır, değilse seçim yöneticiye kalır.
+    // Eski "Hepsi" seçeneği yalnızca tek uygulama varsa aktarılır, yoksa seçim yöneticiye kalır.
     yeni.keyler = g.keyler.map(({ turetilen, uyg, ...k }) => {
-        const olabilir = uyg ? uyg.filter((id) => eski.some((u) => u.id === id)) : eski.map((u) => u.id);
-        return yeniKey({ ...k, uyg: olabilir.length === 1 ? olabilir[0] : null });
+        return yeniKey({ ...k, uyg: uyg ? uyg.filter((id) => eski.some((u) => u.id === id)) : eski.length === 1 ? [eski[0].id] : [] });
     });
     return yeni;
 }
@@ -712,7 +768,9 @@ function siteTopla(dosyalar, giris) {
 }
 
 // ------------------------------------------------------------ uygulamalar
-const baslik = (html) => new DOMParser().parseFromString(html, "text/html").title.trim();
+// Yalnızca başlığı okumak için. İçerik sayfaya eklenmez, içindeki kod çalışmaz.
+const guvenli = self.trustedTypes ? trustedTypes.createPolicy("baslik", { createHTML: (s) => s }) : { createHTML: (s) => s };
+const baslik = (html) => new DOMParser().parseFromString(guvenli.createHTML(html), "text/html").title.trim();
 function uygulamaYap(ad, html, id = kimlik()) {
     ad = ad.slice(0, 60);
     return { id, ad, dosya: bosDosyaAdi(ad), yol: null, a: null, s: null, c: null, boyut: metin.encode(html).length, verilen: [], yeni: html };
@@ -720,12 +778,18 @@ function uygulamaYap(ad, html, id = kimlik()) {
 let hedefUyg = null; // null: yeni uygulama ekleniyor, değilse içeriği değişecek uygulama
 function dosyaIste(girdi, u) { hedefUyg = u; $(girdi).click(); }
 
+// Bütünlük denetimi (integrity) olmadan başka sitelerden yüklenen kodların adresleri
+function disKodlar(html) {
+    const belge = new DOMParser().parseFromString(guvenli.createHTML(html), "text/html");
+    const siteler = [...belge.querySelectorAll("script[src]:not([integrity])")].map((s) => { try { return new URL(s.getAttribute("src"), "https://yerel.invalid").hostname; } catch { return ""; } });
+    return [...new Set(siteler)].filter((s) => s && s !== "yerel.invalid");
+}
 async function icerikSec(girdi, klasorMu) {
     const secilen = [...girdi.files], u = hedefUyg;
     girdi.value = "";
     if (!secilen.length) return;
     const kutu = $("icerik-hata");
-    kutu.textContent = "";
+    kutu.textContent = ""; kutu.className = "hata";
     try {
         const uygun = secilen.map((d) => [klasorMu ? d.webkitRelativePath.split("/").slice(1).join("/") : d.name, d])
             .filter(([yol]) => !/(?:^|\/)(?:node_modules|\.git)\//.test(yol));
@@ -735,9 +799,12 @@ async function icerikSec(girdi, klasorMu) {
         const dosyalar = new Map(await Promise.all(uygun.map(async ([yol, d]) => [yol, new Uint8Array(await d.arrayBuffer())])));
         if (!dosyalar.has(giris)) throw new Hata("Seçilen klasörün içinde index.html yok.");
         const { html, uyarilar } = siteTopla(dosyalar, giris);
+        const disKod = disKodlar(html);
+        if (disKod.length) uyarilar.push(`Bu uygulama dışarıdan kod yüklüyor: ${disKod.join(", ")}. O kod değiştirilirse hatırlanan key'leri kullanabilir. Dosyayı indirip uygulama klasörüne koyman daha güvenli.`);
         if (u) { u.yeni = html; u.boyut = metin.encode(html).length; }
         else durum.uygulamalar.push(uygulamaYap(baslik(html) || (klasorMu ? secilen[0].webkitRelativePath.split("/")[0] : secilen[0].name.replace(/\.html?$/i, "")), html));
         isaretle(); ciz();
+        kutu.className = "uyari";
         kutu.textContent = uyarilar.join(" ");
     } catch (h) {
         if (!(h instanceof Hata)) console.error(h);
@@ -766,7 +833,7 @@ function uygulamalariCiz() {
             else if (yeni !== u.dosya) { u.dosya = yeni; isaretle(); }
             ciz();
         });
-        const sayi = durum.keyler.filter((k) => k.uyg === u.id).length;
+        const bagli = durum.keyler.filter((k) => k.uyg.includes(u.id)), sayi = bagli.length;
         return oge("tr", {}, oge("td", {}, ad), oge("td", {}, oge("span", { className: "dosyaadi" }, dosya, ".json")),
             oge("td", { textContent: boyutYaz(u.boyut) }), oge("td", { textContent: `${sayi} key` }),
             oge("td", {},
@@ -774,9 +841,10 @@ function uygulamalariCiz() {
                 dugme("Klasörle güncelle", "", () => dosyaIste("klasor", u)), " ",
                 dugme("İndir", "", (d) => uygulamaIndir(u, d)), " ",
                 dugme("Sil", "sil", () => {
-                    if (!confirm(`"${u.ad}" uygulaması silinsin mi?${sayi ? ` Buna bağlı ${sayi} key kapanır.` : ""}`)) return;
+                    const kapanacak = bagli.filter((k) => uygulamalari(k).length === 1).length;
+                    if (!confirm(`"${u.ad}" uygulaması silinsin mi?${kapanacak ? ` Yalnızca buna bağlı ${kapanacak} key kapanır.` : ""}`)) return;
                     durum.uygulamalar = durum.uygulamalar.filter((x) => x !== u);
-                    for (const k of durum.keyler) if (k.uyg === u.id) k.uyg = null;
+                    for (const k of bagli) k.uyg = k.uyg.filter((id) => id !== u.id);
                     isaretle(); ciz();
                 })));
     }));
@@ -800,7 +868,7 @@ function ozetCiz() {
     if (say.bitti) p.push(`${say.bitti} süresi doldu`);
     $("ozet").textContent = p.join(", ") + ".";
     const biten = durum.keyler.filter((k) => keyDurumu(k) === "bitti" && k.bit > durum.sonKayit).length, u = [];
-    if (say.atanmadi) u.push(`${say.atanmadi} key'e uygulama seçilmemiş, bu key'ler siteye giremez. Kutularını işaretleyip uygulama ata.`);
+    if (say.atanmadi) u.push(`${say.atanmadi} key'e uygulama seçilmemiş, bu key'ler siteye giremez. Kutularını işaretleyip uygulama ekle.`);
     if (biten) u.push(`Son kayıttan sonra ${biten} key'in süresi doldu. Tamamen kapatmak için bir kez kaydet.`);
     $("biten-uyari").hidden = !u.length;
     $("biten-uyari").textContent = u.join(" ");
@@ -809,21 +877,24 @@ function suzulen() {
     const a = kucuk($("ara").value.trim()), s = $("suz").value, u = $("suz-uyg").value;
     return durum.keyler.filter((k) => {
         const d = keyDurumu(k);
-        return (!s || d === s || (s === "aktif" && d === "yakin")) && (!u || k.uyg === u) && (!a || kucuk(`${k.ad} ${k.not} ${k.key}`).includes(a));
+        return (!s || d === s || (s === "aktif" && d === "yakin")) && (!u || k.uyg.includes(u)) && (!a || kucuk(`${k.ad} ${k.not} ${k.key}`).includes(a));
     });
 }
-function secimCiz() {
-    for (const id of secili) if (!durum.keyler.some((k) => k.id === id)) secili.delete(id);
-    const liste = suzulen();
+function secimCiz(liste = suzulen()) {
+    const varOlan = new Set(durum.keyler.map((k) => k.id));
+    for (const id of secili) if (!varOlan.has(id)) secili.delete(id);
     $("toplu-islem").hidden = !secili.size;
     $("secili").textContent = `${secili.size} key seçildi`;
     $("hepsini-sec").checked = liste.length > 0 && liste.every((k) => secili.has(k.id));
     $("hepsini-sec").indeterminate = !$("hepsini-sec").checked && liste.some((k) => secili.has(k.id));
 }
+let gosterilen = SAYFA;
 function keyleriCiz() {
     const liste = suzulen();
-    $("satirlar").replaceChildren(...liste.map((k) => {
-        const [yaziD, sinif] = durumYazisi(k), u = uygulamasi(k);
+    $("daha").hidden = liste.length <= gosterilen;
+    $("daha").textContent = `Kalan ${liste.length - gosterilen} key'i göster`;
+    $("satirlar").replaceChildren(...liste.slice(0, gosterilen).map((k) => {
+        const [yaziD, sinif] = durumYazisi(k), us = uygulamalari(k);
         const sec = oge("input", { type: "checkbox", checked: secili.has(k.id) });
         sec.setAttribute("aria-label", `${k.ad} seç`);
         sec.addEventListener("change", () => { secili[sec.checked ? "add" : "delete"](k.id); secimCiz(); });
@@ -832,7 +903,7 @@ function keyleriCiz() {
         return oge("tr", {}, oge("td", { className: "sec" }, sec), ad,
             oge("td", { className: sinif, textContent: yaziD }),
             oge("td", { textContent: k.bit ? tarih(k.bit) : "Süresiz" }),
-            oge("td", { textContent: u ? u.ad : "Seçilmedi", className: u ? "" : "uyari" }),
+            oge("td", { textContent: us.map((u) => u.ad).join(", ") || "Seçilmedi", className: us.length ? "" : "uyari" }),
             oge("td", {},
                 dugme("Ayarla", "", () => keyAc(k)), " ",
                 dugme("Key'i kopyala", "", (d) => kopyala(k.key, d)), " ",
@@ -840,18 +911,19 @@ function keyleriCiz() {
     }));
     $("key-yok").hidden = liste.length > 0;
     $("key-yok").textContent = durum.keyler.length ? "Bu aramaya uyan key yok." : "Hiç key yok. Böyle kaydedersen siteye kimse giremez.";
-    secimCiz();
+    secimCiz(liste);
 }
 function ciz() {
     uygulamaSecenekleri($("suz-uyg"), [["", "Bütün uygulamalar"]]);
-    uygulamaSecenekleri($("ti-uyg"), [["", "Uygulama ata"]], "");
+    $("ti-uyg").replaceChildren(oge("option", { value: "", textContent: "Uygulama ekle veya çıkar" }), ...[["ekle", "Ekle"], ["cikar", "Çıkar"]].map(([is, ad]) =>
+        oge("optgroup", { label: ad }, ...durum.uygulamalar.map((u) => oge("option", { value: `${is}:${u.id}`, textContent: `${ad}: ${u.ad}` })))));
     ozetCiz(); keyleriCiz(); uygulamalariCiz();
 }
 
 const siteAdresi = () => location.origin + KLASOR;
 function davet(k) {
-    const u = uygulamasi(k);
-    return [`Doruk Teknik giriş bilgilerin`, ...(u ? [`Uygulama: ${u.ad}`] : []), `Adres: ${siteAdresi()}${u ? "?ac=" + u.dosya : ""}`, `Key: ${k.key}`,
+    const us = uygulamalari(k);
+    return [`Doruk Teknik giriş bilgilerin`, ...(us.length ? [`${us.length > 1 ? "Uygulamalar" : "Uygulama"}: ${us.map((u) => u.ad).join(", ")}`] : []), `Adres: ${siteAdresi()}${us.length === 1 ? "?ac=" + us[0].dosya : ""}`, `Key: ${k.key}`,
         ...(k.bas && k.bas > simdi() ? [`Başlangıç: ${tarih(k.bas)}`] : []), ...(k.bit ? [`Son kullanım: ${tarih(k.bit)}`] : []),
         "Bu key sana özeldir, başkasıyla paylaşma."].join("\n");
 }
@@ -864,22 +936,27 @@ async function kopyala(yaziK, d) {
 }
 function csvIndir() {
     // Excel'in formül sanmaması için =, +, -, @ ile başlayan hücrelerin başına ' konur.
-    const h = (v) => `"${String(v).replace(/^[=+\-@\t]/, "'$&").replace(/"/g, '""')}"`;
+    const h = (v) => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
     const satirlar = [["Kime ait", "Uygulama", "Key", "Durum", "Başlangıç", "Bitiş", "Not"],
-        ...suzulen().map((k) => [k.ad, uygulamasi(k)?.ad || "Seçilmedi", k.key, durumYazisi(k)[0], k.bas ? tarih(k.bas) : "", k.bit ? tarih(k.bit) : "Süresiz", k.not])];
+        ...suzulen().map((k) => [k.ad, uygulamalari(k).map((u) => u.ad).join(", ") || "Seçilmedi", k.key, durumYazisi(k)[0], k.bas ? tarih(k.bas) : "", k.bit ? tarih(k.bit) : "Süresiz", k.not])];
     indir("key-listesi.csv", "\uFEFF" + satirlar.map((s) => s.map(h).join(";")).join("\r\n"), "text/csv");
 }
 
 // ------------------------------------------------------------ key ayar penceresi
 let acikKey = null, yeniMi = false;
-const tekUygulama = () => durum.uygulamalar.length === 1 ? durum.uygulamalar[0].id : "";
+const tekUygulama = () => durum.uygulamalar.length === 1 ? [durum.uygulamalar[0].id] : [];
+function uygKutulari(kutu, secilen) {
+    $(kutu).replaceChildren(...durum.uygulamalar.map((u) => oge("label", { className: "secim" }, oge("input", { type: "checkbox", value: u.id, checked: secilen.includes(u.id) }), u.ad)));
+}
+const uygSecilen = (kutu) => [...$(kutu).querySelectorAll("input:checked")].map((i) => i.value);
+const UYG_YOK = "Önce \"Uygulamalar\" bölümünden bir uygulama ekle.";
 function keyAc(k, yeni = false) {
     acikKey = k; yeniMi = yeni;
     $("kp-baslik").textContent = yeni ? "Yeni key" : "Key ayarları";
     $("kp-ad").value = k.ad; $("kp-key").value = k.key; $("kp-not").value = k.not;
     $("kp-bas").value = kutuya(k.bas); $("kp-bit").value = kutuya(k.bit);
     $("kp-duraklat").checked = k.duraklat; $("kp-hatirla").checked = k.hatirla; $("kp-filigran").checked = k.filigran;
-    uygulamaSecenekleri($("kp-uyg"), [["", "Uygulama seç"]], k.uyg || tekUygulama());
+    uygKutulari("kp-uyg", k.uyg.length ? k.uyg : tekUygulama());
     $("kp-sil").hidden = yeni;
     $("kp-hata").textContent = "";
     kalanCiz();
@@ -892,13 +969,14 @@ function kalanCiz() {
     $("kp-kalan").textContent = !t ? "Boşsa süresiz." : t <= simdi() ? "Bu tarih geçmişte, key kapalı olur." : kalanYazi(t - simdi()) + ".";
 }
 function keyFormu() {
-    const ad = $("kp-ad").value.trim(), key = $("kp-key").value.trim(), uyg = $("kp-uyg").value;
+    const ad = $("kp-ad").value.trim(), key = $("kp-key").value.trim(), uyg = uygSecilen("kp-uyg");
     // Kutu dakikaya yuvarlar. Tarihe dokunulmadıysa eski değer aynen kalır.
     const zaman = (kutu, eski) => $(kutu).value === kutuya(eski) ? eski : kutudan($(kutu).value);
     const bas = zaman("kp-bas", acikKey.bas), bit = zaman("kp-bit", acikKey.bit);
     if (!ad) throw new Hata("Key'in kime ait olduğunu yaz.");
-    if (!uyg) throw new Hata(durum.uygulamalar.length ? "Key'in açacağı uygulamayı seç." : "Önce \"Uygulamalar\" bölümünden bir uygulama ekle.");
+    if (!uyg.length) throw new Hata(durum.uygulamalar.length ? "Key'in açacağı en az bir uygulama seç." : UYG_YOK);
     if (key.length < EN_KISA) throw new Hata(`Key en az ${EN_KISA} karakter olmalı. Kısa key'ler bilgisayarla denenerek bulunabilir.`);
+    if (new Set(key).size < 8) throw new Hata("Bu key kolay tahmin edilir. Daha farklı karakterler kullan veya \"Yenisini üret\" düğmesine bas.");
     if (durum.keyler.some((x) => x !== acikKey && x.key === key)) throw new Hata("Bu key başka birinde kullanılıyor. Her key farklı olmalı.");
     if (!$("kp-bas").validity.valid || !$("kp-bit").validity.valid) throw new Hata("Tarih eksik. Gün, ay, yıl ve saati birlikte gir.");
     if (bas && bit && bit <= bas) throw new Hata("Bitiş, başlangıçtan sonra olmalı.");
@@ -912,7 +990,7 @@ $("key-form").addEventListener("submit", (e) => {
         Object.assign(acikKey, o);
         if (yeniMi) durum.keyler.push(acikKey);
         $("key-pencere").close();
-        isaretle(); ciz();
+        isaretle(); ciz(); onHesapla();
     } catch (h) { if (!(h instanceof Hata)) throw h; $("kp-hata").textContent = h.message; $("kp-hata").scrollIntoView({ block: "center" }); }
 });
 $("kp-vazgec").addEventListener("click", () => $("key-pencere").close());
@@ -934,18 +1012,18 @@ $("kp-sil").addEventListener("click", () => {
 // ------------------------------------------------------------ toplu işlemler
 $("toplu-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const adet = Number($("tp-adet").value), ad = $("tp-ad").value.trim() || "Key", sure = $("tp-sure").value, uyg = $("tp-uyg").value;
-    const hata = !uyg ? (durum.uygulamalar.length ? "Key'lerin açacağı uygulamayı seç." : "Önce \"Uygulamalar\" bölümünden bir uygulama ekle.")
+    const adet = Number($("tp-adet").value), ad = $("tp-ad").value.trim() || "Key", sure = $("tp-sure").value, uyg = uygSecilen("tp-uyg");
+    const hata = !uyg.length ? (durum.uygulamalar.length ? "Key'lerin açacağı en az bir uygulama seç." : UYG_YOK)
         : !Number.isInteger(adet) || adet < 1 || adet > 100 ? "Adet 1 ile 100 arasında olmalı." : "";
     $("tp-hata").textContent = hata;
     if (hata) return;
     const adlar = new Set(durum.keyler.map((k) => k.ad)), bit = sure ? sureEkle(simdi(), sure) : null;
     for (let i = 0, n = 1; i < adet; n++) {
         if (adlar.has(`${ad} ${n}`)) continue;
-        durum.keyler.push(yeniKey({ ad: `${ad} ${n}`, bit, uyg })); i++;
+        durum.keyler.push(yeniKey({ ad: `${ad} ${n}`, bit, uyg: [...uyg] })); i++;
     }
     $("toplu-pencere").close();
-    isaretle(); ciz();
+    isaretle(); ciz(); onHesapla();
 });
 $("tp-vazgec").addEventListener("click", () => $("toplu-pencere").close());
 $("hepsini-sec").addEventListener("change", (e) => {
@@ -955,7 +1033,8 @@ $("hepsini-sec").addEventListener("change", (e) => {
 const secilenler = () => durum.keyler.filter((k) => secili.has(k.id));
 $("ti-uyg").addEventListener("change", (e) => {
     if (!e.target.value) return;
-    for (const k of secilenler()) k.uyg = e.target.value;
+    const [is, id] = e.target.value.split(":");
+    for (const k of secilenler()) k.uyg = [...k.uyg.filter((x) => x !== id), ...(is === "ekle" ? [id] : [])];
     isaretle(); ciz();
 });
 $("toplu-islem").addEventListener("click", (e) => {
@@ -1000,8 +1079,10 @@ async function api(b, yol, { yontem = "GET", govde, ham = false, sure } = {}) {
     throw Object.assign(new Hata(`GitHub hata verdi (${y.status}). Biraz sonra tekrar dene.`), { durum: y.status });
 }
 // Reponun son hâli: dal, son commit ve site klasöründeki dosyalar
+const dallar = new Map(); // repo → ana dal. Her kayıtta yeniden sorulmaz.
 async function repoOku(b) {
-    const { default_branch: dal } = await api(b, "");
+    if (!dallar.has(b.repo)) dallar.set(b.repo, (await api(b, "")).default_branch);
+    const dal = dallar.get(b.repo);
     const { object: { sha: commit } } = await api(b, `/git/ref/heads/${encodeURIComponent(dal).replace(/%2F/g, "/")}`);
     const { tree: { sha: agac } } = await api(b, `/git/commits/${commit}`);
     const { tree } = await api(b, `/git/trees/${agac}?recursive=1`);
@@ -1046,13 +1127,13 @@ async function githubaKaydet() {
     for (const ad of p.dosyalar.keys()) if (r.dosyalar.has(ad) && !durum.dosyalar.includes(ad)) throw new Hata(`Repoda ${ad} adında başka bir dosya var. Uygulamanın dosya adını değiştir.`);
 
     // Değişen dosyalar önce GitHub'a yüklenir, sonra hepsi tek commit ile birlikte yayına alınır.
-    const yeniler = new Map();
+    const yeniler = new Map(), varOlanlar = new Set(r.dosyalar.values());
     let n = 0;
     for (const [ad, icerik] of p.dosyalar) {
         const sha = await gitSha(icerik);
         if (r.dosyalar.get(ad) === sha) continue;
         bildir(`GitHub'a gönderiliyor: ${ad} (${++n})`);
-        const varOlan = [...r.dosyalar.values()].includes(sha); // yalnızca adı değişen dosya
+        const varOlan = varOlanlar.has(sha); // yalnızca adı değişen dosya
         yeniler.set(ad, varOlan ? sha : (await api(b, "/git/blobs", { yontem: "POST", govde: { content: icerik, encoding: "utf-8" }, sure: 600000 })).sha);
     }
     for (let deneme = 1; ; deneme++) {
@@ -1140,9 +1221,10 @@ function zipYap(dosyalar) {
 async function zipIndir() {
     durum.repo = repoTemizle($("repo").value);
     durum.token = $("token-sakla").checked ? $("token").value.trim() : "";
-    const p = await hazirla((ad) => dosyaOku(ad));
+    const b = baglanti(), r = baglantiTamam(b) ? await repoOku(b) : null, oku = (ad) => dosyaOku(ad, b, r);
+    const p = await hazirla(oku);
     const hepsi = new Map();
-    for (const ad of p.adlar) hepsi.set(ad, p.dosyalar.get(ad) ?? await dosyaOku(ad));
+    for (const ad of p.adlar) hepsi.set(ad, p.dosyalar.get(ad) ?? await oku(ad));
     indir("doruk-teknik-dosyalar.zip", zipYap(hepsi), "application/zip");
     await hatirlamayiUygula();
     // İndirmek kaydetmek değildir: değişiklikler repoya yüklenene kadar sayfa "kaydedilmemiş" kalır.
@@ -1220,11 +1302,15 @@ $("ekran-giris").addEventListener("submit", async (e) => {
     finally { $("giris-dugme").disabled = false; }
 });
 $("key-ekle").addEventListener("click", () => keyAc(yeniKey({}), true));
-$("toplu-ekle").addEventListener("click", () => { $("tp-hata").textContent = ""; uygulamaSecenekleri($("tp-uyg"), [["", "Uygulama seç"]], tekUygulama()); $("toplu-pencere").showModal(); });
+$("toplu-ekle").addEventListener("click", () => { $("tp-hata").textContent = ""; uygKutulari("tp-uyg", tekUygulama()); $("toplu-pencere").showModal(); });
 $("csv").addEventListener("click", csvIndir);
-$("ara").addEventListener("input", keyleriCiz);
-$("suz").addEventListener("change", keyleriCiz);
-$("suz-uyg").addEventListener("change", keyleriCiz);
+let araSaati = 0;
+const basaDon = () => { gosterilen = SAYFA; keyleriCiz(); };
+$("ara").addEventListener("input", () => { clearTimeout(araSaati); araSaati = setTimeout(basaDon, 120); });
+$("suz").addEventListener("change", basaDon);
+$("suz-uyg").addEventListener("change", basaDon);
+$("daha").addEventListener("click", () => { gosterilen = Infinity; keyleriCiz(); });
+$("token").addEventListener("input", (e) => { $("token-uyari").hidden = !e.target.value.trim().startsWith("ghp_"); });
 $("uyg-dosya").addEventListener("click", () => dosyaIste("dosya", null));
 $("uyg-klasor").addEventListener("click", () => dosyaIste("klasor", null));
 $("klasor").addEventListener("change", (e) => icerikSec(e.target, true));
@@ -1251,7 +1337,13 @@ $("unut").addEventListener("click", async (e) => {
     setTimeout(() => { d.textContent = "Bu cihazda hatırlanan key'leri unut"; }, 2000);
 });
 addEventListener("beforeunload", (e) => { if (degisti) e.preventDefault(); });
-setInterval(() => { if (durum && !$("ekran-panel").hidden) { ozetCiz(); if (!$("satirlar").contains(document.activeElement)) keyleriCiz(); } }, 30000);
+setInterval(() => { if (durum && !document.hidden && !$("ekran-panel").hidden) { ozetCiz(); if (!$("satirlar").contains(document.activeElement)) keyleriCiz(); } }, 30000);
+
+// Yönetici key'i bu cihazda hatırlanmıyorsa açık unutulan panel kapanır ve geri tuşu paneli key'siz geri getirmez.
+let sonHareket = Date.now();
+for (const olay of ["pointerdown", "keydown"]) addEventListener(olay, () => { sonHareket = Date.now(); }, { passive: true, capture: true });
+setInterval(() => { if (durum && !hatirla && !degisti && Date.now() - sonHareket > BOS_SURE) location.reload(); }, 15000);
+addEventListener("pageshow", (e) => { if (e.persisted && durum && !hatirla) location.reload(); });
 
 // ------------------------------------------------------------ açılış
 (async function () {
@@ -1267,9 +1359,9 @@ setInterval(() => { if (durum && !$("ekran-panel").hidden) { ozetCiz(); if (!$("
     if (sunucu) fark = sunucu - Date.now();
     if (y.status === 404) {
         yoneticiGoster((temel) => {
-            durum = { yonetici: temel, tuz: yaz64(rastgele(16)), tekrar: TEKRAR, token: "", repo: "", duyuru: "", sonKayit: 0, dosyalar: [], keyler: [], uygulamalar: [] };
+            durum = { yonetici: temel, tuz: yaz64(rastgele(16)), tekrar: EN_AZ_TEKRAR, token: "", repo: "", duyuru: "", sonKayit: 0, dosyalar: [], keyler: [], uygulamalar: [] };
             const u = uygulamaYap("Örnek uygulama", ORNEK);
-            durum.uygulamalar.push(u); durum.keyler.push(yeniKey({ ad: "Ben", uyg: u.id }));
+            durum.uygulamalar.push(u); durum.keyler.push(yeniKey({ ad: "Ben", uyg: [u.id] }));
             panelAc(); isaretle();
         });
         return;
@@ -1279,7 +1371,7 @@ setInterval(() => { if (durum && !$("ekran-panel").hidden) { ozetCiz(); if (!$("
         const baytlar = new Uint8Array(await y.arrayBuffer());
         paketSon = JSON.parse(yazi(baytlar));
         baz = { ad, sha: await gitSha(baytlar) };
-        if (![1, 2, 3, 4].includes(paketSon.surum)) throw 0;
+        if (![1, 2, 3, 4, 5, 6].includes(paketSon.surum)) throw 0;
     } catch { bildir(`${ad} okunamadı veya bozuk. Sayfayı yenile.`, "hata"); return; }
     let temel;
     try { temel = await depoOku("yonetici"); } catch { /* gizli pencere olabilir */ }

@@ -34,11 +34,15 @@ label { display: block; margin: 1.8rem 0 .4rem; font-weight: 600; }
 button:focus-visible, .secim input:focus-visible { outline: 3px solid var(--yazi); outline-offset: 2px; }
 #gir:disabled { background: #3f6b79; color: var(--yazi); cursor: wait; }
 #mesaj { min-height: 3rem; margin-top: .9rem; color: var(--hata); }
+#menu-mesaj { margin-bottom: 1rem; color: var(--hata); }
+#menu-mesaj:empty { display: none; }
+#menu-ipucu { margin-bottom: 1.25rem; }
+#uygulamalar button:disabled { cursor: wait; opacity: .6; }
 #duyuru { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--cizgi); white-space: pre-line; overflow-wrap: anywhere; }
 #uygulamalar { display: grid; gap: .6rem; margin: 1.8rem 0; }
 #uygulamalar button { padding: 1rem 1.1rem; border: 1px solid #41616f; border-radius: 4px; background: var(--alan); color: var(--yazi); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 #uygulamalar button:hover { border-color: var(--vurgu); background: #13232c; }
-#menu .baglanti { display: block; padding: .3rem 0; border: 0; background: none; color: var(--vurgu); font: inherit; cursor: pointer; }
+.baglanti { display: block; padding: .3rem 0; border: 0; background: none; color: var(--vurgu); font: inherit; cursor: pointer; }
 @media (max-width: 52rem) {
   body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   #arka { order: -1; padding: 2.25rem 1.5rem; }
@@ -53,22 +57,25 @@ button:focus-visible, .secim input:focus-visible { outline: 3px solid var(--yazi
   <p id="bekle" role="status">Açılıyor</p>
   <form id="form" autocomplete="off" hidden>
     <h1>Key ile giriş</h1>
-    <p>Key'ini gir, sana tanımlı uygulama açılsın.</p>
+    <p>Sana verilen key'i yaz.</p>
     <label for="key">Key</label>
     <div class="satir">
       <input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
       <button id="goster" type="button" aria-pressed="false">Göster</button>
     </div>
     <label class="secim"><input id="hatirla" type="checkbox" checked> Bu cihazda hatırla</label>
-    <button id="gir" type="submit">Uygulamayı aç</button>
+    <button id="gir" type="submit">Giriş yap</button>
     <p id="mesaj" role="alert"></p>
+    <button id="menuye" class="baglanti" type="button" hidden>Uygulama listesine dön</button>
   </form>
   <div id="menu" hidden>
-    <h1>Bu cihazdaki key'ler</h1>
-    <p>Hangi uygulamayı açmak istiyorsun?</p>
+    <h1>Hangi uygulamayı açmak istiyorsun?</h1>
+    <p id="menu-bilgi"></p>
     <div id="uygulamalar"></div>
+    <p id="menu-mesaj" role="alert"></p>
+    <p id="menu-ipucu">Başka uygulamaya geçmek için tarayıcının geri düğmesine bas veya sayfayı yenile.</p>
     <button id="baska" class="baglanti" type="button">Başka key gir</button>
-    <button id="cikis" class="baglanti" type="button">Bu cihazdaki bütün key'leri unut</button>
+    <button id="cikis" class="baglanti" type="button">Çıkış yap, bu cihaz key'i unutsun</button>
   </div>
   <p id="duyuru" hidden></p>
 </main>
@@ -86,17 +93,31 @@ class KeyHatasi extends Error {}
 
 const metin = new TextEncoder();
 const yazi = (b) => new TextDecoder().decode(b);
-const coz64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const onaltilik = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const bekle = (ms) => new Promise((t) => setTimeout(t, ms));
+// Tarayıcının kendi base64 çözücüsü varsa o kullanılır, büyük uygulamalarda çok daha hızlıdır.
+function coz64(s) {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
+    const h = atob(s), d = new Uint8Array(h.length);
+    for (let i = 0; i < h.length; i++) d[i] = h.charCodeAt(i);
+    return d;
+}
 
-// Bağlantı kopması ve geçici sunucu hatalarında yeniden dener.
+// Sayfa başka bir sitenin çerçevesinde açılırsa çalışmaz. Böylece görünmez çerçeveyle tıklama çalınamaz.
+function cercevede() {
+    if (self === top) return false;
+    const a = Object.assign(document.createElement("a"), { href: location.href, target: "_blank", rel: "noopener", textContent: "Siteyi yeni sekmede aç" });
+    document.body.replaceChildren("Bu sayfa başka bir sitenin içinde açılamaz. ", a);
+    return true;
+}
+
+// Bağlantı kopması ve geçici sunucu hatalarında yeniden dener. Yanıtın tamamı inmeden bitmiş sayılmaz.
 async function al(adres, { sure = 60000, ...secenek } = {}, deneme = 3) {
     for (let i = 1; ; i++) {
         const dur = new AbortController(), saat = setTimeout(() => dur.abort(), sure);
         try {
             const y = await fetch(adres, { ...secenek, signal: dur.signal });
-            if (y.status < 500 || i >= deneme) return y;
+            if (y.status < 500 || i >= deneme) return new Response(await y.arrayBuffer(), { status: y.status, headers: y.headers });
         } catch (h) { if (i >= deneme) throw new TypeError("baglanti", { cause: h }); }
         finally { clearTimeout(saat); }
         await bekle(700 * i);
@@ -104,21 +125,25 @@ async function al(adres, { sure = 60000, ...secenek } = {}, deneme = 3) {
 }
 
 // Key'den üç şey türetilir: ana anahtar, kilidin admin.json içindeki kimliği ve kilidi açan anahtar.
+const EN_AZ_TEKRAR = 600000; // dosya değiştirilip key denemek ucuzlatılamasın
 const temelAnahtar = (key) => crypto.subtle.importKey("raw", metin.encode(key.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
-const anaAnahtar = (temel, tuz, tekrar) => crypto.subtle.deriveKey(
-    { name: "PBKDF2", hash: "SHA-256", salt: coz64(tuz), iterations: tekrar }, temel, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+async function anaAnahtar(temel, tuz, tekrar) {
+    if (!(tekrar >= EN_AZ_TEKRAR)) throw new Error("admin.json güvenli değil: tekrar sayısı düşürülmüş.");
+    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: coz64(tuz), iterations: tekrar }, temel, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+}
 const imza = (ana, ad) => crypto.subtle.sign("HMAC", ana, metin.encode(ad));
 const kilitKimligi = async (ana) => onaltilik((await imza(ana, "kimlik")).slice(0, 16));
 const aes = (ham) => crypto.subtle.importKey("raw", ham, "AES-GCM", false, ["encrypt", "decrypt"]);
 const ac = async (anahtar, p, tur) => new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: coz64(p.iv), additionalData: metin.encode(tur) }, anahtar, coz64(p.veri)));
 
 const akistan = async (baytlar, donusum) => new Uint8Array(await new Response(new Blob([baytlar]).stream().pipeThrough(donusum)).arrayBuffer());
-async function uygulamaCoz(paket, ham, id) {
-    const b = await ac(await aes(ham), paket, "uygulama3:" + id);
-    if (!paket.z) return yazi(b);
+async function sikistir(baytlar) { return self.CompressionStream ? { b: await akistan(baytlar, new CompressionStream("gzip")), z: 1 } : { b: baytlar, z: 0 }; }
+async function genislet(baytlar, z) {
+    if (!z) return baytlar;
     if (!self.DecompressionStream) throw new Error("Bu tarayıcı çok eski. Tarayıcını güncelle veya güncel bir Chrome, Edge, Firefox ya da Safari kullan.");
-    return yazi(await akistan(b, new DecompressionStream("gzip")));
+    return akistan(baytlar, new DecompressionStream("gzip"));
 }
+const uygulamaCoz = async (paket, ham, id) => yazi(await genislet(await ac(await aes(ham), paket, "uygulama3:" + id), paket.z));
 
 // Bu cihazda hatırlama. Key'in yazısı saklanmaz, tarayıcıya dışarı aktarılamayan bir anahtar nesnesi konur.
 const KLASOR = location.pathname.replace(/[^/]*$/, "");
@@ -129,9 +154,9 @@ function depo(yazma, is) {
         vt.onerror = () => hata(vt.error);
         vt.onsuccess = () => {
             const islem = vt.result.transaction("anahtarlar", yazma ? "readwrite" : "readonly");
-            const istek = is(islem.objectStore("anahtarlar"));
+            const sonuc = is(islem.objectStore("anahtarlar"));
             const bit = (f, d) => () => { vt.result.close(); f(d()); };
-            islem.oncomplete = bit(tamam, () => istek.result);
+            islem.oncomplete = bit(tamam, () => Array.isArray(sonuc) ? sonuc.map((i) => i.result) : sonuc.result);
             islem.onabort = islem.onerror = bit(hata, () => islem.error);
         };
     });
@@ -139,40 +164,39 @@ function depo(yazma, is) {
 const depoOku = (ad) => depo(false, (k) => k.get(KLASOR + ad));
 const depoYaz = (ad, deger) => depo(true, (k) => k.put(deger, KLASOR + ad));
 const depoSil = (ad) => depo(true, (k) => k.delete(KLASOR + ad));
-// Bu sitede hatırlanan giriş key'leri. "giris" önceki sürümden kalan tek kayıttır.
+// Bu sitede hatırlanan giriş key'leri ("giris:..."). Yalnız "giris" önceki sürümden kalan tek kayıttır.
+const GIRISLER = () => IDBKeyRange.bound(KLASOR + "giris", KLASOR + "giris:\uffff");
 async function girisleriOku() {
-    const adlar = (await depo(false, (k) => k.getAllKeys())).filter((a) => a === KLASOR + "giris" || a.startsWith(KLASOR + "giris:"));
-    return Promise.all(adlar.map(async (yer) => {
-        const d = await depo(false, (k) => k.get(yer));
-        return d instanceof CryptoKey ? { yer: "giris", dosya: "", ad: "", temel: d } : { yer: yer.slice(KLASOR.length), ...d };
-    }));
+    const [adlar, degerler] = await depo(false, (k) => [k.getAllKeys(GIRISLER()), k.getAll(GIRISLER())]);
+    return adlar.map((yer, i) => degerler[i] instanceof CryptoKey ? { yer: "giris", temel: degerler[i] } : { ...degerler[i], yer: yer.slice(KLASOR.length) });
 }
-async function girisleriUnut() { for (const g of await girisleriOku()) await depoSil(g.yer); }
+const girisleriUnut = () => depo(true, (k) => k.delete(GIRISLER()));
+
+if (cercevede()) return;
 
 // ---- admin.json: hangi key hangi uygulamayı açıyor (hepsi şifreli) ----
-let adminDosyasi = "admin.json";
 let fark = 0; // bilgisayarın saati ile sunucunun saati arasındaki fark
 const simdi = () => Date.now() + fark;
-async function girisAl() {
-    let y = await al(adminDosyasi, { cache: "no-cache" });
-    if (y.status === 404) { // önceki sürüm: yönetici henüz yeni sürümle kaydetmedi
-        const onceki = await al("giris.json", { cache: "no-cache" });
-        if (onceki.ok) { y = onceki; adminDosyasi = "giris.json"; }
-    }
+async function adminAl() {
+    let y = await al("admin.json", { cache: "no-cache" });
+    if (y.status === 404) y = await al("giris.json", { cache: "no-cache" }); // önceki sürüm: yönetici henüz yeni sürümle kaydetmedi
     if (y.status === 404) throw new Error("Site henüz hazır değil. Yönetici yonetim.html sayfasını açıp bir kez kaydetmeli.");
     if (!y.ok) throw new TypeError("durum " + y.status);
     const sunucu = Date.parse(y.headers.get("date") || "");
     if (sunucu) fark = sunucu - Date.now();
-    const g = await y.json();
-    if (g.duyuru) { $("duyuru").textContent = g.duyuru; $("duyuru").hidden = false; }
-    return g;
+    return y.json();
 }
-const yukleme = girisAl();
-yukleme.catch(() => {});
+let yukleme, yuklemeZamani;
+function yukle() {
+    yuklemeZamani = Date.now();
+    yukleme = adminAl();
+    yukleme.then((g) => { if (g.duyuru && $("duyuru")) { $("duyuru").textContent = g.duyuru; $("duyuru").hidden = false; } }, () => {});
+}
+yukle();
 
-// Key'i dener. Doğruysa hangi uygulamayı açacağını ve ayarlarını döndürür.
-async function dene(kayit) {
-    const g = await yukleme;
+// Key'i dener. Doğruysa açabileceği uygulamaları (uyg) ve ayarlarını döndürür.
+async function dene(kayit, g) {
+    g ||= await yukleme;
     if (!kayit.ana || kayit.tuz !== g.tuz || kayit.tekrar !== g.tekrar) {
         kayit.ana = await anaAnahtar(kayit.temel, g.tuz, g.tekrar);
         kayit.tuz = g.tuz; kayit.tekrar = g.tekrar;
@@ -185,44 +209,48 @@ async function dene(kayit) {
     if (o.durum === "atanmadi") throw new KeyHatasi("Bu key'e henüz uygulama tanımlanmamış. Yöneticine başvur.");
     if (o.durum === "bitti" || (o.bit && simdi() >= o.bit)) throw new KeyHatasi(`Bu key'in süresi ${tarih(o.bit)} tarihinde doldu. Yöneticine başvur.`);
     if (o.bas && simdi() < o.bas) throw new KeyHatasi(`Bu key ${tarih(o.bas)} tarihinde kullanıma açılacak.`);
-    return { ...o, kilit: id, icerik: g.uygulamalar[o.dosya] };
+    // Tek uygulamalı key'de bilgi doğrudan kilitte, birden fazlaysa "uyg" listesinde durur.
+    const uyg = (o.uyg || [{ dosya: o.dosya, u: o.u, ad: o.uygAd, a: o.a, s: o.s }]).map((u) => ({ ...u, icerik: g.uygulamalar[u.dosya] }));
+    return { kayit, kilit: id, ad: o.ad, bit: o.bit, hatirla: o.hatirla, filigran: o.filigran, uyg };
 }
 
-// Yalnızca bu key'in uygulaması indirilir. Sürüm değişmediyse tarayıcının önbelleğinden açılır.
-async function uygulamaAl(o) {
-    const adres = `${o.dosya}.json?v=${o.s}`;
+// Yalnızca seçilen uygulama indirilir. Sürüm değişmediyse tarayıcının önbelleğinden açılır.
+async function uygulamaAl(u) {
+    const adres = `${u.dosya}.json?v=${u.s}`;
     for (let i = 0; i < 6; i++) {
-        const y = await al(adres, { cache: i ? "reload" : "force-cache" });
+        const y = await al(adres, { cache: i ? "reload" : "force-cache", sure: 300000 });
         if (y.ok) {
             const paket = await y.json().catch(() => null);
-            if (paket?.s === o.s) return uygulamaCoz(paket, coz64(o.a), o.u);
+            if (paket?.s === u.s) return uygulamaCoz(paket, coz64(u.a), u.u);
         } else if (y.status !== 404) throw new TypeError("durum " + y.status);
         // Yeni sürüm yayınlanırken iki dosya kısa süre farklı olabilir.
-        $("gir").textContent = $("bekle").textContent = "Site güncelleniyor, bekleniyor";
+        $("gir").textContent = $("bekle").textContent = $("menu-mesaj").textContent = "Site güncelleniyor, bekleniyor";
         await bekle(4000);
     }
     throw new Error("Site şu an güncelleniyor. Bir dakika sonra sayfayı yenile.");
 }
 
-// ---- Açılan uygulamanın içine eklenen yardımcı: süre, filigran, erişim ve sürüm takibi ----
-function yardimci(v) {
+// ---- Açılan uygulamayı izleme: süre, filigran, erişim ve sürüm ----
+// Uygulamanın HTML'ine hiçbir şey eklenmez, bu kod uygulama açıldıktan sonra aynı pencerede çalışmayı sürdürür.
+const ARALIK = 300000;
+function izle(o, u, menuden) {
     const kutu = document.createElement("div");
     kutu.style.cssText = "all:initial";
     const kok = kutu.attachShadow({ mode: "closed" });
     document.documentElement.appendChild(kutu);
-    if (v.filigran) {
-        const kacis = v.filigran.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220"><text x="180" y="110" text-anchor="middle" transform="rotate(-24 180 110)" font-family="sans-serif" font-size="19" fill="#808080" fill-opacity=".2">' + kacis + "</text></svg>";
+    if (o.filigran && o.ad) {
+        const kacis = o.ad.replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220"><text x="180" y="110" text-anchor="middle" transform="rotate(-24 180 110)" font-family="sans-serif" font-size="19" fill="#808080" fill-opacity=".2">${kacis}</text></svg>`;
         const f = document.createElement("div");
-        f.style.cssText = "position:fixed;inset:0;z-index:2147483646;pointer-events:none;background-image:url(\"data:image/svg+xml," + encodeURIComponent(svg) + "\")";
+        f.style.cssText = `position:fixed;inset:0;z-index:2147483646;pointer-events:none;background-image:url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
         kok.append(f);
     }
     const serit = document.createElement("div");
     serit.setAttribute("role", "status");
     serit.style.cssText = "display:none;position:fixed;left:12px;bottom:12px;z-index:2147483647;max-width:calc(100vw - 24px);box-sizing:border-box;align-items:center;gap:14px;padding:10px 14px;border:1px solid #41616f;border-radius:4px;background:#16252e;color:#e4edf1;font:15px/1.4 'Segoe UI',system-ui,sans-serif";
     kok.append(serit);
-    const goster = (yazi, ...dugmeler) => {
-        serit.replaceChildren(yazi, ...dugmeler.map(([ad, is]) => {
+    const goster = (yaziS, ...dugmeler) => {
+        serit.replaceChildren(yaziS, ...dugmeler.map(([ad, is]) => {
             const d = document.createElement("button");
             d.type = "button"; d.textContent = ad; d.onclick = is;
             d.style.cssText = "border:0;background:none;color:#62b6cc;font:inherit;font-weight:600;cursor:pointer;padding:4px;white-space:nowrap";
@@ -231,69 +259,131 @@ function yardimci(v) {
         serit.style.display = "flex";
     };
     const kapat = ["Kapat", () => { serit.style.display = "none"; }];
-    let kademe = 9, sonBakis = Date.now(), kapandi = false, surumSoylendi = false;
+
+    // Seçim ekranından gelindiyse tarayıcının geri düğmesi o ekrana döner. Uygulamanın kendi gezinmesine karışmaz.
+    if (menuden) addEventListener("popstate", (e) => { if (e.state?.keyGirisi === "menu") location.reload(); });
+    // Key bu cihazda hatırlanmıyorsa sayfadan çıkıp geri dönmek uygulamayı key'siz geri getirmez.
+    if (!o.hatirlandi) addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
+    let kademe = 9, sonBakis = Date.now(), bitti = false, surumSoylendi = false;
     const sureBak = () => {
-        const dk = (v.bit - (Date.now() + v.fark)) / 60000;
-        if (dk <= 0) { location.reload(); return; }
+        if (!o.bit || bitti) return;
+        const dk = (o.bit - simdi()) / 60000;
+        if (dk <= 0) { bitti = true; location.reload(); return; }
         const yeni = dk <= 5 ? 1 : dk <= 60 ? 2 : dk <= 4320 ? 3 : 9;
-        if (yeni >= kademe || kapandi) return;
+        if (yeni >= kademe) { kademe = yeni; return; } // süre uzatıldıysa uyarılar baştan başlar
         kademe = yeni;
         goster(yeni === 1 ? "Key'inin süresi 5 dakika içinde doluyor. İşini kaydet."
             : yeni === 2 ? "Key'inin süresi 1 saat içinde doluyor."
-            : dk < 1440 ? "Key'inin süresi " + Math.ceil(dk / 60) + " saat içinde doluyor."
-            : "Key'inin süresi " + Math.ceil(dk / 1440) + " gün içinde doluyor.", kapat);
+            : dk < 1440 ? `Key'inin süresi ${Math.ceil(dk / 60)} saat içinde doluyor.`
+            : `Key'inin süresi ${Math.ceil(dk / 1440)} gün içinde doluyor.`, kapat);
     };
-    if (v.bit) { sureBak(); setInterval(sureBak, 5000); }
-    // Yönetici key'i kapatırsa veya uygulamayı güncellerse açık sayfa bunu birkaç dakikada öğrenir.
+    const erisimKapandi = (m) => {
+        bitti = true;
+        goster(`${m} Sayfa 30 saniye içinde kapanacak, işini kaydet.`);
+        setTimeout(() => location.reload(), 30000);
+    };
+    // Yönetici key'i kapatırsa, bu uygulamayı key'den çıkarırsa, süreyi veya uygulamayı değiştirirse açık sayfa bunu birkaç dakikada öğrenir.
     const siteBak = async () => {
-        if (kapandi || document.hidden || Date.now() - sonBakis < v.aralik) return;
+        if (bitti || document.hidden || Date.now() - sonBakis < ARALIK) return;
         sonBakis = Date.now();
-        let g;
-        try { const y = await fetch(v.giris, { cache: "no-cache" }); if (!y.ok) return; g = await y.json(); } catch { return; }
-        const kilit = g.kilitler && g.kilitler[v.kilit];
-        if (g.kilitler && (!kilit || kilit.kapali)) {
-            kapandi = true;
-            goster("Bu key'in erişimi kapatıldı. Sayfa 30 saniye içinde kapanacak, işini kaydet.");
-            setTimeout(() => location.reload(), 30000);
-        } else if (!surumSoylendi && g.uygulamalar && g.uygulamalar[v.dosya] && g.uygulamalar[v.dosya] !== v.icerik) {
-            surumSoylendi = true;
-            goster("Uygulamanın yeni sürümü var.", ["Yenile", () => location.reload()], kapat);
-        }
+        try {
+            const yeni = await dene(o.kayit, await adminAl()), yu = yeni.uyg.find((x) => x.u === u.u);
+            if (!yu) { erisimKapandi("Bu uygulama key'inden çıkarıldı."); return; }
+            o.bit = yeni.bit;
+            if (!surumSoylendi && yu.icerik !== u.icerik) {
+                surumSoylendi = true;
+                goster("Uygulamanın yeni sürümü var.", ["Yenile", () => location.reload()], kapat);
+            }
+        } catch (h) { if (h instanceof KeyHatasi) erisimKapandi(h.message === YANLIS ? "Bu key'in erişimi kapatıldı." : h.message); }
     };
-    setInterval(siteBak, Math.min(15000, v.aralik));
+    sureBak();
+    setInterval(sureBak, 5000);
+    setInterval(siteBak, Math.min(15000, ARALIK));
     document.addEventListener("visibilitychange", siteBak);
 }
 
-async function uygulamayiYaz(o) {
-    const v = { bit: o.bit || 0, fark, filigran: o.filigran ? o.ad : "", kilit: o.kilit, dosya: o.dosya, icerik: o.icerik, giris: new URL(adminDosyasi, location.href).href, aralik: 300000 };
-    const html = await uygulamaAl(o) + `<script>(${yardimci})(${JSON.stringify(v).replace(/</g, "\\u003c")})<\/script>`;
-    history.replaceState(null, "", KLASOR + "?ac=" + o.dosya);
+async function uygulamayiYaz(o, u, menuden) {
+    const html = await uygulamaAl(u);
+    clearInterval(sureTakip);
+    // Birden fazla uygulaması olan key'de adrese uygulama yazılmaz, böylece sayfa yenilenince yine sorulur.
+    const adres = KLASOR + (o.uyg.length > 1 ? "" : "?ac=" + u.dosya);
+    if (menuden) { history.replaceState({ keyGirisi: "menu" }, "", KLASOR); history.pushState({ keyGirisi: "uygulama" }, "", adres); }
+    else history.replaceState(null, "", adres);
     document.open();
     document.write(html);
     document.close();
+    izle(o, u, menuden);
 }
 
 // ---- Ekranlar ----
+let sureTakip = 0;
+let secenekler = []; // seçim ekranındaki uygulamalar: { o: key bilgisi, u: uygulama }
 function ekran(ad, m = "") {
     document.body.classList.toggle("aciliyor", ad === "bekle");
     for (const e of ["bekle", "form", "menu"]) $(e).hidden = e !== ad;
-    if (ad === "form") { mesaj(m); $("key").focus(); }
+    if (ad === "form") { $("menuye").hidden = !secenekler.length; mesaj(m); $("key").focus(); }
 }
-const anahtarKaydi = (o, k) => ({ dosya: o.dosya, ad: o.uygAd, temel: k.temel, ana: k.ana, tuz: k.tuz, tekrar: k.tekrar });
+// Aynı uygulamayı açan iki key varsa süresi daha uzun olan kullanılır.
+function secenekEkle(oturumlar) {
+    for (const o of oturumlar) for (const u of o.uyg) {
+        const i = secenekler.findIndex((x) => x.u.u === u.u);
+        if (i < 0) secenekler.push({ o, u });
+        else if ((o.bit || Infinity) >= (secenekler[i].o.bit || Infinity)) secenekler[i] = { o, u };
+    }
+}
+function menuGoster(m = "") {
+    const keyler = [...new Set(secenekler.map((x) => x.o))], tek = keyler.length === 1 ? keyler[0] : null;
+    $("menu-bilgi").textContent = tek ? `Hoş geldin, ${tek.ad}.${tek.bit ? ` Key'in ${tarih(tek.bit)} tarihine kadar geçerli.` : ""}` : "";
+    if (!tek) secenekler.sort((x, y) => x.u.ad.localeCompare(y.u.ad, "tr"));
+    $("uygulamalar").replaceChildren(...secenekler.map(({ o, u }) => {
+        const d = document.createElement("button");
+        d.type = "button"; d.textContent = u.ad;
+        d.addEventListener("click", async () => {
+            const hepsi = [...$("uygulamalar").children];
+            for (const x of hepsi) x.disabled = true;
+            document.body.classList.add("aciliyor");
+            $("menu-mesaj").textContent = "";
+            try { await uygulamayiYaz(o, u, true); }
+            catch (h) {
+                document.body.classList.remove("aciliyor");
+                for (const x of hepsi) x.disabled = false;
+                $("menu-mesaj").textContent = aciklama(h);
+            }
+        });
+        return d;
+    }));
+    $("menu-mesaj").textContent = m;
+    ekran("menu");
+    clearInterval(sureTakip);
+    sureTakip = setInterval(() => { if (!$("menu").hidden && keyler.some((o) => o.bit && simdi() >= o.bit)) location.reload(); }, 5000);
+}
+
+// ---- Bu cihazda hatırlanan key'ler ----
 async function hatirla(o, k, eskiYer) {
+    const yer = "giris:" + o.kilit;
+    o.hatirlandi = false;
     try {
-        if (eskiYer && eskiYer !== "giris:" + o.dosya) await depoSil(eskiYer);
-        await (k ? depoYaz("giris:" + o.dosya, anahtarKaydi(o, k)) : depoSil("giris:" + o.dosya));
+        if (eskiYer && eskiYer !== yer) await depoSil(eskiYer);
+        await (k ? depoYaz(yer, { temel: k.temel, ana: k.ana, tuz: k.tuz, tekrar: k.tekrar }) : depoSil(yer));
+        o.hatirlandi = !!k;
     } catch { /* gizli pencere olabilir */ }
 }
-async function hatirlananiAc(k) {
-    ekran("bekle");
-    try {
-        const onceki = k.ana, o = await dene(k);
-        if (!o.hatirla) { await hatirla(o, null, k.yer); return ekran("form", "Bu key cihazda hatırlanamaz. Her girişte yeniden yazman gerekir."); }
-        if (k.ana !== onceki || k.dosya !== o.dosya || k.ad !== o.uygAd) await hatirla(o, k, k.yer);
-        await uygulamayiYaz(o);
-    } catch (h) { ekran("form", h.message === YANLIS ? "Bu cihazda hatırlanan key artık geçerli değil. Yeni key'ini yaz." : aciklama(h)); }
+async function hatirlananlariAc(liste) {
+    const acik = new Map(), sorunlar = [];
+    await Promise.all(liste.map(async (k) => {
+        try {
+            const onceki = k.ana, o = await dene(k);
+            if (!o.hatirla) { await hatirla(o, null, k.yer); sorunlar.push("Bu key cihazda hatırlanamaz. Her girişte yeniden yazman gerekir."); return; }
+            if (k.ana !== onceki || k.yer !== "giris:" + o.kilit) await hatirla(o, k, k.yer);
+            o.hatirlandi = true;
+            acik.set(o.kilit, o);
+        } catch (h) {
+            if (!(h instanceof KeyHatasi)) throw h;
+            sorunlar.push(h.message === YANLIS ? "Bu cihazda hatırlanan bir key artık geçerli değil." : h.message);
+        }
+    }));
+    return { acik: [...acik.values()], sorun: [...new Set(sorunlar)].join(" ") };
 }
 
 (async function () {
@@ -306,24 +396,26 @@ async function hatirlananiAc(k) {
     }
     let liste = [];
     try { liste = await girisleriOku(); } catch { /* gizli pencere olabilir */ }
-    const istenen = p.get("ac");
-    const k = istenen ? liste.find((x) => x.dosya === istenen) || liste.find((x) => !x.dosya) : liste.length === 1 ? liste[0] : null;
-    if (k) return hatirlananiAc(k);
-    if (istenen || !liste.length) {
+    if (!liste.length) {
         ekran("form");
         yukleme.catch((h) => mesaj(aciklama(h)));
         return;
     }
-    $("uygulamalar").replaceChildren(...liste.map((x) => {
-        const d = document.createElement("button");
-        d.type = "button"; d.textContent = x.ad || "Önceki key";
-        d.addEventListener("click", () => hatirlananiAc(x));
-        return d;
-    }));
-    ekran("menu");
+    ekran("bekle");
+    try {
+        const { acik, sorun } = await hatirlananlariAc(liste);
+        secenekEkle(acik);
+        if (!secenekler.length) return ekran("form", sorun);
+        // Tek uygulama varsa doğrudan açılır. Birden fazla uygulaması olan key her açılışta sorar.
+        const istenen = p.get("ac"), x = istenen ? secenekler.find((s) => s.u.dosya === istenen) : secenekler[0];
+        if (!x) return ekran("form");
+        if (secenekler.length === 1 || (istenen && x.o.uyg.length === 1)) return await uygulamayiYaz(x.o, x.u, false);
+        menuGoster(sorun);
+    } catch (h) { ekran("form", aciklama(h)); }
 })();
 
 $("baska").addEventListener("click", () => ekran("form"));
+$("menuye").addEventListener("click", () => menuGoster());
 $("cikis").addEventListener("click", () => { location.search = "?cikis"; });
 $("goster").addEventListener("click", function () {
     const gizli = $("key").type === "password";
@@ -342,16 +434,27 @@ $("form").addEventListener("submit", async function (e) {
     $("gir").textContent = "Açılıyor";
     document.body.classList.add("aciliyor");
     try {
-        const k = { temel: await temelAnahtar(key) }, o = await dene(k);
+        const k = { temel: await temelAnahtar(key) };
+        let o;
+        try { o = await dene(k); }
+        catch (h) {
+            // Sayfa bir süredir açıksa key bu arada verilmiş veya değişmiş olabilir: listeyi tazeleyip bir kez daha dene.
+            if (h instanceof KeyHatasi && Date.now() - yuklemeZamani < 10000) throw h;
+            yukle();
+            o = await dene(k);
+        }
         await hatirla(o, $("hatirla").checked && o.hatirla ? k : null);
-        await uygulamayiYaz(o);
+        if (o.uyg.length === 1) { await uygulamayiYaz(o, o.uyg[0], false); return; }
+        secenekEkle([o]);
+        $("key").value = "";
+        menuGoster();
     } catch (h) {
-        document.body.classList.remove("aciliyor");
-        $("gir").disabled = false;
-        $("gir").textContent = "Uygulamayı aç";
         mesaj(aciklama(h));
         $("key").select();
     }
+    document.body.classList.remove("aciliyor");
+    $("gir").disabled = false;
+    $("gir").textContent = "Giriş yap";
 });
 })();
 </script>
