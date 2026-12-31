@@ -6,9 +6,10 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <!-- Bu sayfa yalnızca kendi sitesiyle ve GitHub API ile konuşabilir. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F43GqG/56J9Vi+sOidEaOs6VWARdf7+H/Shz5vE99S4='; style-src 'sha256-i5okdznfkfNM4PelwSHmJt/5eEHKmmGpst37VeZ68uU='; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types baslik">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F43GqG/56J9Vi+sOidEaOs6VWARdf7+H/Shz5vE99S4='; style-src 'sha256-H0DI/NftGaNBw3Xn+lR46lEJ1m3zEQo6iDaxbUy85KY='; img-src data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types baslik">
 <meta name="theme-color" content="#16252e">
 <title>Site yönetimi, Doruk Teknik</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23fff'/%3E%3Cg transform='translate(34 77.5)'%3E%3Cpath fill='%231a1a1a' d='M81.0 14.5L194.3 14.5C253.4 14.5 295.6 47.7 316.3 90.2L143.5 90.2Q136.8 90.2 135.6 96.8L112.9 225.9Q111.5 233.6 103.8 233.6L42.0 233.6Q36.0 233.6 37.0 227.7L71.7 22.4Q73.0 14.5 81.0 14.5Z'/%3E%3Cpath fill='%2372d6aa' d='M173.6 122.7L417.7 122.7Q428.2 122.7 426.4 133.0L416.3 192.1Q415.0 199.8 407.1 199.8L321.1 199.8C297.5 278.5 217.0 342.4 137.1 342.4L22.6 342.4Q15.9 342.4 17.1 335.8L29.3 266.5L145.0 266.5C192.9 266.5 231.6 230.5 242.7 199.8L158.5 199.8Q150.7 199.8 152.1 192.2L162.7 131.8Q164.3 122.7 173.6 122.7Z'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root { --zemin: #0f1a21; --yuzey: #16252e; --alan: #0b141a; --cizgi: #2c4350; --yol: #21394a; --yazi: #e4edf1; --soluk: #a3b7c1; --vurgu: #62b6cc; --vurgu-ust: #83cadc; --hata: #ff9f8f; --tamam: #8fd6a8; color-scheme: dark; }
 :root { --uyari: #f0cf7a; }
@@ -18,6 +19,7 @@ html { background: var(--zemin); scroll-padding-top: 6rem; }
 body { margin: 0; color: var(--yazi); font: 1rem/1.55 "Segoe UI", system-ui, sans-serif; }
 #marka { position: fixed; z-index: -1; inset: 4.6rem 0 0; width: 100%; height: calc(100% - 4.6rem); padding: 5vmin; fill: none; stroke: #172831; stroke-width: .8; stroke-linejoin: round; stroke-linecap: round; }
 header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; padding: .8rem 1.25rem; background: var(--yuzey); border-bottom: 1px solid var(--cizgi); }
+#logo { flex: none; height: 2.1rem; width: auto; }
 header strong { font-size: 1.1rem; }
 #durum { flex: 1 1 14rem; color: var(--soluk); }
 main { max-width: 60rem; margin: 0 auto; padding: 2.25rem 1.25rem 5rem; }
@@ -88,6 +90,7 @@ legend { padding: 0; margin-bottom: .5rem; }
 <body>
 <svg id="marka" viewBox="-0.6 -0.6 29.2 15.4" role="img" aria-label="DORUK TEKNIK"><path d="M0 0H3L4 1V5L3 6H0ZM7 0H9L10 1V5L9 6H7L6 5V1ZM12 6V0H15L16 1V2L15 3H12M13.5 3L16 5.5V6M18 0V5L19 6H21L22 5V0M24 0V6M28 0L25 3L28 6M24 3H25M0 8.2H4M2 8.2V14.2M9.6 8.2H5.6V14.2H9.6M5.6 11.2H8.6M11.2 8.2V14.2M15.2 8.2L12.2 11.2L15.2 14.2M11.2 11.2H12.2M16.8 14.2V8.2L20.8 12.2M20.8 8.2V14.2M22.4 8.2V14.2M24 8.2V14.2M28 8.2L25 11.2L28 14.2M24 11.2H25"/></svg>
 <header>
+  <svg id="logo" viewBox="16 13.5 412 330" role="img" aria-label="Doruk Teknik"><path fill="#eef4f6" d="M81.0 14.5L194.3 14.5C253.4 14.5 295.6 47.7 316.3 90.2L143.5 90.2Q136.8 90.2 135.6 96.8L112.9 225.9Q111.5 233.6 103.8 233.6L42.0 233.6Q36.0 233.6 37.0 227.7L71.7 22.4Q73.0 14.5 81.0 14.5Z"/><path fill="#72d6aa" d="M173.6 122.7L417.7 122.7Q428.2 122.7 426.4 133.0L416.3 192.1Q415.0 199.8 407.1 199.8L321.1 199.8C297.5 278.5 217.0 342.4 137.1 342.4L22.6 342.4Q15.9 342.4 17.1 335.8L29.3 266.5L145.0 266.5C192.9 266.5 231.6 230.5 242.7 199.8L158.5 199.8Q150.7 199.8 152.1 192.2L162.7 131.8Q164.3 122.7 173.6 122.7Z"/></svg>
   <strong>Site yönetimi</strong>
   <span id="durum" role="status"></span>
   <button id="kaydet" type="button" hidden>GitHub'a kaydet</button>
