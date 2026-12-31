@@ -32,6 +32,10 @@ label { display: block; margin: 1.8rem 0 .4rem; font-weight: 600; }
 #gir { width: 100%; margin-top: 1.2rem; padding: .85rem; border: 0; border-radius: 4px; background: var(--vurgu); color: #07141a; font: inherit; font-weight: 600; cursor: pointer; }
 #gir:hover { background: var(--vurgu-ust); }
 button:focus-visible, .secim input:focus-visible { outline: 3px solid var(--yazi); outline-offset: 2px; }
+#cihaz { width: 100%; margin-top: .7rem; padding: .8rem; border: 1px solid #41616f; border-radius: 4px; background: none; color: var(--vurgu); font: inherit; font-weight: 600; cursor: pointer; }
+#cihaz:hover { background: #1f3440; }
+#cihaz:disabled { color: var(--soluk); background: none; cursor: wait; }
+#key:disabled { color: var(--soluk); }
 #gir:disabled { background: #3f6b79; color: var(--yazi); cursor: wait; }
 #mesaj { min-height: 3rem; margin-top: .9rem; color: var(--hata); }
 #menu-mesaj { margin-bottom: 1rem; color: var(--hata); }
@@ -56,15 +60,16 @@ button:focus-visible, .secim input:focus-visible { outline: 3px solid var(--yazi
 <main>
   <p id="bekle" role="status">Açılıyor</p>
   <form id="form" autocomplete="off" hidden>
-    <h1>Key ile giriş</h1>
-    <p>Sana verilen key'i yaz.</p>
+    <h1>Giriş yap</h1>
+    <p id="form-bilgi">Sana verilen key'i yaz.</p>
     <label for="key">Key</label>
     <div class="satir">
       <input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
       <button id="goster" type="button" aria-pressed="false">Göster</button>
     </div>
-    <label class="secim"><input id="hatirla" type="checkbox" checked> Bu cihazda hatırla</label>
+    <label class="secim"><input id="hatirla" type="checkbox" checked> Bu tarayıcıda hatırla</label>
     <button id="gir" type="submit">Giriş yap</button>
+    <button id="cihaz" type="button" hidden>Cihaz ile giriş yap</button>
     <p id="mesaj" role="alert"></p>
     <button id="menuye" class="baglanti" type="button" hidden>Uygulama listesine dön</button>
   </form>
@@ -75,7 +80,7 @@ button:focus-visible, .secim input:focus-visible { outline: 3px solid var(--yazi
     <p id="menu-mesaj" role="alert"></p>
     <p id="menu-ipucu">Başka uygulamaya geçmek için tarayıcının geri düğmesine bas veya sayfayı yenile.</p>
     <button id="baska" class="baglanti" type="button">Başka key gir</button>
-    <button id="cikis" class="baglanti" type="button">Çıkış yap, bu cihaz key'i unutsun</button>
+    <button id="cikis" class="baglanti" type="button">Çıkış yap, bu tarayıcı key'i unutsun</button>
   </div>
   <p id="duyuru" hidden></p>
 </main>
@@ -172,6 +177,9 @@ async function girisleriOku() {
 }
 const girisleriUnut = () => depo(true, (k) => k.delete(GIRISLER()));
 
+// Bluetooth cihazı ile girişin ayarları. Yönetici değiştirmediyse bunlar kullanılır.
+const CIHAZ_VARSAYILAN = { acik: true, ad: "Doruk Teknik", uuid: "" };
+
 if (cercevede()) return;
 
 // ---- admin.json: hangi key hangi uygulamayı açıyor (hepsi şifreli) ----
@@ -186,11 +194,17 @@ async function adminAl() {
     if (sunucu) fark = sunucu - Date.now();
     return y.json();
 }
-let yukleme, yuklemeZamani;
+let yukleme, yuklemeZamani, cihazAyari = CIHAZ_VARSAYILAN;
 function yukle() {
     yuklemeZamani = Date.now();
     yukleme = adminAl();
-    yukleme.then((g) => { if (g.duyuru && $("duyuru")) { $("duyuru").textContent = g.duyuru; $("duyuru").hidden = false; } }, () => {});
+    yukleme.then((g) => {
+        if (!$("form")) return; // uygulama açılmış, bu sayfanın öğeleri artık yok
+        if (g.duyuru) { $("duyuru").textContent = g.duyuru; $("duyuru").hidden = false; }
+        cihazAyari = { ...CIHAZ_VARSAYILAN, ...g.cihaz };
+        $("cihaz").hidden = !cihazAyari.acik;
+        $("form-bilgi").textContent = cihazAyari.acik ? "Key'ini yaz veya cihazınla gir." : "Sana verilen key'i yaz.";
+    }, () => {});
 }
 yukle();
 
@@ -374,13 +388,13 @@ async function hatirlananlariAc(liste) {
     await Promise.all(liste.map(async (k) => {
         try {
             const onceki = k.ana, o = await dene(k);
-            if (!o.hatirla) { await hatirla(o, null, k.yer); sorunlar.push("Bu key cihazda hatırlanamaz. Her girişte yeniden yazman gerekir."); return; }
+            if (!o.hatirla) { await hatirla(o, null, k.yer); sorunlar.push("Bu key tarayıcıda hatırlanamaz. Her girişte key'i yaz veya cihazınla gir."); return; }
             if (k.ana !== onceki || k.yer !== "giris:" + o.kilit) await hatirla(o, k, k.yer);
             o.hatirlandi = true;
             acik.set(o.kilit, o);
         } catch (h) {
             if (!(h instanceof KeyHatasi)) throw h;
-            sorunlar.push(h.message === YANLIS ? "Bu cihazda hatırlanan bir key artık geçerli değil." : h.message);
+            sorunlar.push(h.message === YANLIS ? "Bu tarayıcıda hatırlanan bir key artık geçerli değil." : h.message);
         }
     }));
     return { acik: [...acik.values()], sorun: [...new Set(sorunlar)].join(" ") };
@@ -392,7 +406,7 @@ async function hatirlananlariAc(liste) {
     if (p.has("cikis")) {
         try { await girisleriUnut(); } catch { /* saklanmış bir şey yok */ }
         history.replaceState(null, "", KLASOR);
-        return ekran("form", "Çıkış yapıldı. Bu cihaz artık key hatırlamıyor.");
+        return ekran("form", "Çıkış yapıldı. Bu tarayıcı artık key hatırlamıyor.");
     }
     let liste = [];
     try { liste = await girisleriOku(); } catch { /* gizli pencere olabilir */ }
@@ -424,37 +438,182 @@ $("goster").addEventListener("click", function () {
     this.setAttribute("aria-pressed", String(gizli));
     $("key").focus();
 });
+// ---- Giriş: elle yazılan ve cihazdan gelen key aynı yoldan geçer ----
+function mesgul(acik, dugme, yaziS) {
+    for (const id of ["gir", "cihaz", "key"]) $(id).disabled = acik;
+    $("gir").textContent = "Giriş yap"; $("cihaz").textContent = "Cihaz ile giriş yap";
+    if (acik) $(dugme).textContent = yaziS;
+    document.body.classList.toggle("aciliyor", acik);
+}
+// Uygulama açıldıysa true döner, o andan sonra bu sayfanın öğeleri yoktur.
+async function keyIleGir(k) {
+    let o;
+    try { o = await dene(k); }
+    catch (h) {
+        // Sayfa bir süredir açıksa key bu arada verilmiş veya değişmiş olabilir: listeyi tazeleyip bir kez daha dene.
+        if (h instanceof KeyHatasi && Date.now() - yuklemeZamani < 10000) throw h;
+        yukle();
+        o = await dene(k);
+    }
+    await hatirla(o, $("hatirla").checked && o.hatirla ? k : null);
+    if (o.uyg.length === 1) { await uygulamayiYaz(o, o.uyg[0], false); return true; }
+    secenekEkle([o]);
+    $("key").value = "";
+    menuGoster();
+    return false;
+}
 $("form").addEventListener("submit", async function (e) {
     e.preventDefault();
     const key = $("key").value.trim();
     mesaj("");
     if (!key) { mesaj("Önce key'i yaz."); $("key").focus(); return; }
     if (!window.crypto || !crypto.subtle) { mesaj("Bu sayfa yalnızca https:// adresinden açılır."); return; }
-    $("gir").disabled = true;
-    $("gir").textContent = "Açılıyor";
-    document.body.classList.add("aciliyor");
-    try {
-        const k = { temel: await temelAnahtar(key) };
-        let o;
-        try { o = await dene(k); }
+    mesgul(true, "gir", "Açılıyor");
+    let hata;
+    try { if (await keyIleGir({ temel: await temelAnahtar(key) })) return; } catch (h) { hata = h; }
+    mesgul(false);
+    if (hata) { mesaj(aciklama(hata)); $("key").select(); }
+});
+
+// ---- Cihaz ile giriş (Bluetooth) ----
+// Cihaza "#SeriNo" gönderilir, cihaz kendisine yüklenen key'i yollar. Gönderilen ve gelen yazı ekrana,
+// key kutusuna veya hata mesajlarına hiçbir zaman yazılmaz.
+const KOMUT = "#SeriNo";
+const SERVISLER = [
+    "6e400001-b5a3-f393-e0a9-e50e24dcca9e", // Nordic UART
+    "0000ffe0-0000-1000-8000-00805f9b34fb", // HM-10 ve benzerleri
+    "0000fff0-0000-1000-8000-00805f9b34fb",
+    "4fafc201-1fb5-459e-8fcc-c5c9c331914b", // ESP32 Arduino örneği
+    "49535343-fe7d-4ae5-8fa9-9fafd205e455", // Microchip
+];
+const UYGUN_DEGIL = "Bu cihaz giriş için uygun değil. Doğru cihazı seçtiğinden emin ol.";
+class CihazHatasi extends Error {}
+function sureli(soz, ms, m) {
+    let saat;
+    return Promise.race([soz, new Promise((_, hata) => { saat = setTimeout(() => hata(new CihazHatasi(m)), ms); })]).finally(() => clearTimeout(saat));
+}
+function cihazSec() {
+    const { ad, uuid } = cihazAyari, servisler = [...new Set([uuid, ...SERVISLER].filter(Boolean))];
+    return navigator.bluetooth.requestDevice(ad
+        ? { filters: [{ namePrefix: ad }, ...servisler.map((s) => ({ services: [s] }))], optionalServices: servisler }
+        : { acceptAllDevices: true, optionalServices: servisler });
+}
+async function baglan(cihaz) {
+    for (let i = 1; ; i++) {
+        try { return await sureli(cihaz.gatt.connect(), 15000, "Cihaza bağlanılamadı. Cihazın açık ve yakında olduğundan emin ol."); }
         catch (h) {
-            // Sayfa bir süredir açıksa key bu arada verilmiş veya değişmiş olabilir: listeyi tazeleyip bir kez daha dene.
-            if (h instanceof KeyHatasi && Date.now() - yuklemeZamani < 10000) throw h;
-            yukle();
-            o = await dene(k);
+            cihaz.gatt.disconnect();
+            if (h instanceof CihazHatasi) throw h;
+            if (i >= 3) throw new CihazHatasi("Cihaza bağlanılamadı. Cihaz başka bir telefona veya programa bağlıysa önce onu kapat.");
+            await bekle(600 * i);
         }
-        await hatirla(o, $("hatirla").checked && o.hatirla ? k : null);
-        if (o.uyg.length === 1) { await uygulamayiYaz(o, o.uyg[0], false); return; }
-        secenekEkle([o]);
-        $("key").value = "";
-        menuGoster();
-    } catch (h) {
-        mesaj(aciklama(h));
-        $("key").select();
     }
-    document.body.classList.remove("aciliyor");
-    $("gir").disabled = false;
-    $("gir").textContent = "Giriş yap";
+}
+// Yazılabilen ve yanıt verebilen ilk servisi bulur.
+async function kanalBul(sunucu) {
+    let servisler;
+    try { servisler = await sunucu.getPrimaryServices(); }
+    catch (h) { throw h.name === "NotFoundError" ? new CihazHatasi(UYGUN_DEGIL) : h; }
+    servisler.sort((a, b) => (b.uuid === cihazAyari.uuid) - (a.uuid === cihazAyari.uuid));
+    for (const s of servisler) {
+        const ozellikler = await s.getCharacteristics().catch(() => []);
+        const yaz = ozellikler.find((c) => c.properties.write || c.properties.writeWithoutResponse);
+        const dinle = ozellikler.filter((c) => c.properties.notify || c.properties.indicate);
+        const oku = dinle.length ? null : ozellikler.find((c) => c.properties.read);
+        if (yaz && (dinle.length || oku)) return { yaz, dinle, oku };
+    }
+    throw new CihazHatasi(UYGUN_DEGIL);
+}
+// Parça parça gelen veriden key'i çıkarır. "#otomatik: 1.23" gibi başka mesajlar atlanır.
+function keyAyikla(bulundu) {
+    let tampon = "", saat = 0;
+    const satir = (s) => {
+        s = s.trim();
+        const m = s.match(/^#\s*seri\s*no\s*[:=]?\s*(.*)$/i);
+        if (m ? m[1] : s && !s.startsWith("#")) bulundu(m ? m[1] : s, !!m);
+    };
+    return function geldi(t) {
+        t = t.replaceAll("\0", "");
+        while (/^\s*#(?!\s*seri)/i.test(t)) { const i = t.trimStart().search(/[\r\n]/); t = i < 0 ? "" : t.trimStart().slice(i + 1); }
+        if (!t) return;
+        clearTimeout(saat);
+        const satirlar = (tampon + t).slice(-512).split(/[\r\n]+/);
+        tampon = satirlar.pop();
+        satirlar.forEach(satir);
+        if (tampon) saat = setTimeout(() => { satir(tampon); tampon = ""; }, 400); // satır sonu göndermeyen cihaz
+    };
+}
+async function keyBekle({ yaz, dinle, oku }) {
+    // Key her uzunlukta olabildiği için gelen her satır kayıtlı mı diye bakılır. "#SeriNo:" ile gelen satır kesin yanıttır.
+    // Hiçbiri kayıtlı değilse son gelen satır döner ve "kayıtlı değil" denir.
+    let tamam, sira = Promise.resolve(), gonderildi = false, sonSaat = 0;
+    const bulunan = new Promise((t) => { tamam = t; }), bakilan = new Set();
+    const geldi = keyAyikla((aday, kesin) => {
+        if (bakilan.has(aday) || bakilan.size >= 8) return;
+        bakilan.add(aday);
+        clearTimeout(sonSaat);
+        sira = sira.then(async () => {
+            const g = await yukleme, temel = await temelAnahtar(aday), ana = await anaAnahtar(temel, g.tuz, g.tekrar), id = await kilitKimligi(ana);
+            const sonuc = { k: { temel, ana, tuz: g.tuz, tekrar: g.tekrar }, uzunluk: aday.length };
+            if (kesin || Object.hasOwn(g.kilitler, id)) tamam(sonuc);
+            else { clearTimeout(sonSaat); sonSaat = setTimeout(() => tamam(sonuc), 2500); }
+        }).catch(() => {});
+    });
+    const olay = (e) => { if (gonderildi) geldi(yazi(e.target.value)); }; // komuttan önce gelen yazılar yanıt değildir
+    try {
+        for (const c of dinle) { c.addEventListener("characteristicvaluechanged", olay); await c.startNotifications(); }
+        // Yanıt gelmezse komut yinelenir. İkincisi satır sonuyla gider, bazı cihazlar satır sonunu bekler.
+        for (const [son, sure] of [["", 4000], ["\n", 5000], ["", 11000]]) {
+            const veri = metin.encode(KOMUT + son);
+            gonderildi = true;
+            await (yaz.properties.write ? yaz.writeValueWithResponse(veri) : yaz.writeValueWithoutResponse(veri));
+            if (oku) { await bekle(300); geldi(yazi(await oku.readValue()) + "\n"); }
+            const yanit = await Promise.race([bulunan, bekle(sure)]);
+            if (yanit) return yanit;
+        }
+    } finally { clearTimeout(sonSaat); for (const c of dinle) c.removeEventListener("characteristicvaluechanged", olay); }
+    throw new CihazHatasi("Cihaz yanıt vermedi. Cihazı kapatıp aç ve tekrar dene.");
+}
+async function cihazdanKeyAl(cihaz) {
+    let koptu;
+    const kopma = new Promise((_, hata) => { koptu = () => hata(new CihazHatasi("Cihaz bağlantısı koptu. Cihaza yaklaşıp tekrar dene.")); });
+    kopma.catch(() => {});
+    try {
+        mesgul(true, "cihaz", "Cihaza bağlanılıyor");
+        const sunucu = await baglan(cihaz);
+        cihaz.addEventListener("gattserverdisconnected", koptu);
+        const kanal = await sureli(Promise.race([kanalBul(sunucu), kopma]), 15000, "Cihaz yanıt vermedi. Cihazı kapatıp aç ve tekrar dene.");
+        mesgul(true, "cihaz", "Cihazdan yanıt bekleniyor");
+        return await Promise.race([keyBekle(kanal), kopma]);
+    } finally {
+        // Bağlantı hemen bırakılır, açılan uygulama aynı cihaza kendisi bağlanabilsin.
+        cihaz.removeEventListener("gattserverdisconnected", koptu);
+        cihaz.gatt.disconnect();
+    }
+}
+$("cihaz").addEventListener("click", async () => {
+    mesaj("");
+    if (!window.crypto || !crypto.subtle) { mesaj("Bu sayfa yalnızca https:// adresinden açılır."); return; }
+    if (!navigator.bluetooth) { mesaj("Bu tarayıcı cihaz ile girişi desteklemiyor. Bilgisayarda veya Android telefonda Chrome ya da Edge kullan."); return; }
+    let cihaz;
+    try { cihaz = await cihazSec(); }
+    catch (h) {
+        const var1 = await navigator.bluetooth.getAvailability?.().catch(() => true) ?? true;
+        if (!var1) mesaj("Bluetooth kapalı veya bu bilgisayarda yok. Bluetooth'u açıp tekrar dene.");
+        else if (h.name !== "NotFoundError") mesaj("Tarayıcı Bluetooth'a izin vermedi. Site ayarlarından Bluetooth iznini aç.");
+        return; // NotFoundError: kişi cihaz seçmeden pencereyi kapattı
+    }
+    let hata;
+    try {
+        const { k, uzunluk } = await cihazdanKeyAl(cihaz);
+        mesgul(true, "cihaz", "Açılıyor");
+        try { if (await keyIleGir(k)) return; }
+        catch (h) { hata = h.message !== YANLIS ? aciklama(h)
+            : uzunluk === 20 ? "Cihazdan gelen bilgi yarım kaldı. Cihaz yazılımı uzun veriyi 20 baytlık parçalara bölüp göndermeli." // BLE'nin varsayılan paket boyu
+            : "Bu cihaz kayıtlı değil. Yöneticine başvur."; }
+    } catch (h) { hata = h instanceof CihazHatasi ? h.message : "Cihazla bağlantı kurulamadı. Cihazı kapatıp aç ve tekrar dene."; }
+    mesgul(false);
+    if (hata) mesaj(hata);
 });
 })();
 </script>
