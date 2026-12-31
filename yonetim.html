@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <!-- Bu sayfa yalnızca kendi sitesiyle ve GitHub API ile konuşabilir. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nzLwN79lqLNnw6gaKSVdWzdDGVT4G4dhmMMlGKGBk6g='; style-src 'sha256-ACX9Uif+2NP9MFcNvj1WBtr7ITCv4lkMeWnMuUxW1mc='; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types baslik">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F43GqG/56J9Vi+sOidEaOs6VWARdf7+H/Shz5vE99S4='; style-src 'sha256-i5okdznfkfNM4PelwSHmJt/5eEHKmmGpst37VeZ68uU='; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types baslik">
 <meta name="theme-color" content="#16252e">
 <title>Site yönetimi, Doruk Teknik</title>
 <style>
@@ -29,6 +29,7 @@ p { margin: 0 0 1rem; max-width: 42rem; }
 label, legend { font-weight: 600; }
 .alan { display: block; margin-bottom: 1rem; max-width: 32rem; }
 .alan input, .alan select, .alan textarea { display: block; margin-top: .3rem; font-weight: 400 !important; }
+.ipucu.uyari { color: var(--uyari); }
 .ipucu { display: block; margin-top: .25rem; font-weight: 400; font-size: .92rem; color: var(--soluk); }
 .secim { display: flex; align-items: flex-start; gap: .6rem; margin: 0 0 .7rem; font-weight: 400; cursor: pointer; }
 .secim input { width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; flex: none; accent-color: var(--vurgu); }
@@ -101,7 +102,7 @@ legend { padding: 0; margin-bottom: .5rem; }
     <div class="dugmeler"><button id="yonetici-kopyala" class="ikinci" type="button">Kopyala</button></div>
     <p><strong>Kaybedersen geri alınamaz.</strong> Şifre yöneticine kaydet veya kâğıda yaz. GitHub'a koyma.</p>
     <label class="secim"><input id="kaydettim" type="checkbox"> Yönetici key'ini güvenli bir yere kaydettim.</label>
-    <label class="secim"><input id="hatirla-kurulum" type="checkbox" checked> Bu cihazda hatırla, her açılışta sorma.</label>
+    <label class="secim"><input id="hatirla-kurulum" type="checkbox" checked> Bu tarayıcıda hatırla, her açılışta sorma.</label>
     <button id="kurulum-devam" type="button">Devam et</button>
     <p id="kurulum-hata" class="hata" role="alert"></p>
   </div>
@@ -110,7 +111,7 @@ legend { padding: 0; margin-bottom: .5rem; }
     <h1>Yönetici girişi</h1>
     <p>Giriş key'lerini ve site içeriğini düzenlemek için yönetici key'ini yaz.</p>
     <label class="alan">Yönetici key'i <input id="yonetici" class="kod" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-    <label class="secim"><input id="hatirla-giris" type="checkbox" checked> Bu cihazda hatırla</label>
+    <label class="secim"><input id="hatirla-giris" type="checkbox" checked> Bu tarayıcıda hatırla</label>
     <button id="giris-dugme" type="submit">Yönetimi aç</button>
     <p id="giris-hata" class="hata" role="alert"></p>
   </form>
@@ -183,6 +184,14 @@ legend { padding: 0; margin-bottom: .5rem; }
       </label>
     </section>
 
+    <section>
+      <h2>Cihaz ile giriş</h2>
+      <p>Kullanıcı key yazmak yerine Bluetooth cihazını seçer. Site cihaza <span class="kod">#SeriNo</span> gönderir, cihaz kendisine yüklediğin key'i yollar. Her cihaz için ayrı key oluştur.</p>
+      <label class="secim"><input id="ch-acik" type="checkbox"> Giriş ekranında "Cihaz ile giriş yap" düğmesi görünsün.</label>
+      <label class="alan">Cihaz adı <input id="ch-ad" maxlength="40" autocomplete="off"><span class="ipucu">Seçim penceresinde adı böyle başlayan cihazlar çıkar. Boşsa yakındaki bütün Bluetooth cihazları çıkar.</span></label>
+      <label class="alan">Servis UUID <input id="ch-uuid" class="kod" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false"><span class="ipucu">Boş bırakırsan yaygın seri servisler (Nordic UART, HM-10, ESP32 örneği) denenir. Cihazında başka UUID varsa yaz.</span></label>
+    </section>
+
     <section id="kayit-bolumu">
       <h2>GitHub bağlantısı</h2>
       <label class="alan">Repo <input id="repo" class="kod" placeholder="kullaniciadi/repo-adi" autocapitalize="none" spellcheck="false"></label>
@@ -201,10 +210,10 @@ legend { padding: 0; margin-bottom: .5rem; }
     </section>
 
     <section>
-      <h2>Bu cihaz</h2>
+      <h2>Bu tarayıcı</h2>
       <p id="cihaz-bilgi"></p>
-      <p>Siteyi açan herkes kendi cihazındaki hatırlamayı şu adresle kapatabilir: <span id="cikis-adresi" class="kod"></span></p>
-      <button id="unut" class="ikinci" type="button">Bu cihazda hatırlanan key'leri unut</button>
+      <p>Siteyi açan herkes kendi tarayıcısındaki hatırlamayı şu adresle kapatabilir: <span id="cikis-adresi" class="kod"></span></p>
+      <button id="unut" class="ikinci" type="button">Bu tarayıcıda hatırlanan key'leri unut</button>
     </section>
 
     <section>
@@ -226,6 +235,7 @@ legend { padding: 0; margin-bottom: .5rem; }
     </fieldset>
     <label class="alan" for="kp-key">Key
       <span class="yanyana"><input id="kp-key" class="kod" autocapitalize="none" spellcheck="false"><button id="kp-uret" class="ikinci" type="button">Yenisini üret</button></span>
+      <span class="ipucu uyari" id="kp-guc" role="status"></span>
     </label>
     <fieldset>
       <legend>Geçerlilik süresi</legend>
@@ -245,7 +255,7 @@ legend { padding: 0; margin-bottom: .5rem; }
     <fieldset>
       <legend>İzinler</legend>
       <label class="secim"><input id="kp-duraklat" type="checkbox"> Key'i duraklat. Silmeden girişi kapatır, sonra geri açabilirsin.</label>
-      <label class="secim"><input id="kp-hatirla" type="checkbox"> Cihazda hatırlanabilsin. Kapalıysa her girişte key sorulur.</label>
+      <label class="secim"><input id="kp-hatirla" type="checkbox"> Tarayıcıda hatırlanabilsin. Kapalıysa her girişte key veya cihaz istenir.</label>
       <label class="secim"><input id="kp-filigran" type="checkbox"> Uygulamanın üstüne kişinin adını soluk filigran olarak yaz.</label>
     </fieldset>
     <label class="alan">Not <textarea id="kp-not" maxlength="500"></textarea><span class="ipucu">Yalnızca sen görürsün.</span></label>
@@ -270,6 +280,7 @@ legend { padding: 0; margin-bottom: .5rem; }
       <legend>Açacakları uygulamalar</legend>
       <div id="tp-uyg"></div>
     </fieldset>
+    <label class="alan">Key uzunluğu <input id="tp-uzunluk" type="number" min="1" max="60" value="25"><span class="ipucu">Tireler sayılmaz. 25 önerilir.</span><span class="ipucu uyari" id="tp-guc" role="status"></span></label>
     <label class="alan">Süre
       <select id="tp-sure"><option value="">Süresiz</option><option value="1g">1 gün</option><option value="7g">1 hafta</option><option value="1a" selected>1 ay</option><option value="3a">3 ay</option><option value="12a">1 yıl</option></select>
       <span class="ipucu">Süre şimdi başlar.</span>
@@ -282,7 +293,6 @@ legend { padding: 0; margin-bottom: .5rem; }
 <script>
 (function () {
 "use strict";
-const EN_KISA = 16;
 const GUN = 86400000;
 const EN_BUYUK = 30 * 1048576;
 const SAYFA = 100;                                // listede bir kerede çizilen key sayısı
@@ -393,6 +403,9 @@ async function girisleriOku() {
 }
 const girisleriUnut = () => depo(true, (k) => k.delete(GIRISLER()));
 
+// Bluetooth cihazı ile girişin ayarları. Yönetici değiştirmediyse bunlar kullanılır.
+const CIHAZ_VARSAYILAN = { acik: true, ad: "Doruk Teknik", uuid: "" };
+
 if (cercevede()) return;
 
 // ------------------------------------------------------------ yardımcılar
@@ -410,12 +423,19 @@ async function sirayla(liste, ayniAnda, is) { // çok sayıda işi gruplar hâli
     for (let i = 0; i < liste.length; i += ayniAnda) await Promise.all(liste.slice(i, i + ayniAnda).map((x, j) => is(x, i + j)));
 }
 
-function keyUret() {
-    // Karışan karakterler (0/o, 1/l/i) yok. 25 karakter, yaklaşık 124 bit.
+function keyUret(uzunluk = 25) {
+    // Karışan karakterler (0/o, 1/l/i) yok. 25 karakter, yaklaşık 124 bit. 10 ve üstü beşerli gruplanır.
     const harfler = "abcdefghjkmnpqrstuvwxyz23456789";
     let s = "";
-    while (s.length < 25) for (const b of rastgele(32)) if (b < 248 && s.length < 25) s += harfler[b % 31];
-    return s.match(/.{5}/g).join("-");
+    while (s.length < uzunluk) for (const b of rastgele(32)) if (b < 248 && s.length < uzunluk) s += harfler[b % 31];
+    return uzunluk < 10 ? s : s.match(/.{1,5}/g).join("-");
+}
+// Key'i deneyerek bulmanın ne kadar kolay olduğunu kabaca söyler. Yalnızca uyarıdır, kaydı engellemez.
+function keyGucu(key) {
+    if (!key) return "";
+    const turler = [[/[0-9]/, 10], [/[a-zçğıöşü]/, 26], [/[A-ZÇĞİÖŞÜ]/, 26], [/[^0-9a-zA-ZçğıöşüÇĞİÖŞÜ]/, 20]].reduce((t, [d, n]) => t + (d.test(key) ? n : 0), 0);
+    const bit = key.length * Math.log2(Math.min(turler, 2 * new Set(key).size));
+    return bit < 35 ? "Çok zayıf: bu key bilgisayarla denenerek kısa sürede bulunabilir." : bit < 55 ? "Orta: daha uzun bir key daha güvenli olur." : "";
 }
 function indir(ad, icerik, tur) {
     const a = document.createElement("a");
@@ -465,8 +485,8 @@ async function hatirlamayiUygula() {
 }
 function cihazBilgi() {
     $("cihaz-bilgi").textContent = hatirla
-        ? "Yönetici key'i bu cihazda hatırlanıyor. Bu tarayıcıyı kullanan herkes yönetim sayfasını açabilir."
-        : "Yönetici key'i bu cihazda hatırlanmıyor.";
+        ? "Yönetici key'i bu tarayıcıda hatırlanıyor. Bu tarayıcıyı kullanan herkes yönetim sayfasını açabilir."
+        : "Yönetici key'i bu tarayıcıda hatırlanmıyor.";
 }
 
 // ------------------------------------------------------------ key durumu
@@ -612,11 +632,11 @@ async function hazirla(oku) {
 
     const adlar = [ADMIN, ...uygulamalar.map((u) => u.dosya + ".json")];
     // Kilitler dosyada zaten açıkta durduğu için şifreli bölüme ikinci kez yazılmaz, yalnızca özeti konur.
-    const gizli = { keyler: keyler.map(({ kilit, t, ...k }) => ({ ...k, t: { id: t.id, a: t.a }, o: kilit.o })), uygulamalar, token: durum.token, repo: durum.repo, duyuru: durum.duyuru, sonKayit: an, dosyalar: adlar };
+    const gizli = { keyler: keyler.map(({ kilit, t, ...k }) => ({ ...k, t: { id: t.id, a: t.a }, o: kilit.o })), uygulamalar, token: durum.token, repo: durum.repo, duyuru: durum.duyuru, cihaz: durum.cihaz, sonKayit: an, dosyalar: adlar };
     const yonetimAnahtari = await aes(await imza(yonetici, "yonetim")), gizliYazi = JSON.stringify(gizli), { b, z } = await sikistir(metin.encode(gizliYazi));
     const yonetim = { z, ...await kapat(yonetimAnahtari, b, "yonetim3") };
     if (yazi(await genislet(await ac(yonetimAnahtari, yonetim, "yonetim3"), z)) !== gizliYazi) throw new Hata("Sağlama başarısız, kaydedilmedi.");
-    dosyalar.set(ADMIN, JSON.stringify({ surum: 6, tekrar: durum.tekrar, tuz: durum.tuz, duyuru: durum.duyuru, yonetici: yoneticiId,
+    dosyalar.set(ADMIN, JSON.stringify({ surum: 6, tekrar: durum.tekrar, tuz: durum.tuz, duyuru: durum.duyuru, cihaz: durum.cihaz, yonetici: yoneticiId,
         uygulamalar: Object.fromEntries(uygulamalar.map((u) => [u.dosya, u.c])), kilitler: sirali, yonetim }));
     const silinecek = durum.dosyalar.filter((ad) => !adlar.includes(ad));
     return { dosyalar, silinecek, an, adlar, keyler, uygulamalar };
@@ -644,7 +664,7 @@ async function yonetimAc(paket, temel) {
                 if (k.o && acikta) k.kilit = { o: k.o, iv: acikta.iv, veri: acikta.veri };
                 delete k.o;
             }
-            return { yonetici: temel, tuz: paket.tuz, tekrar: paket.tekrar, ...g };
+            return { yonetici: temel, tuz: paket.tuz, tekrar: paket.tekrar, cihaz: { ...CIHAZ_VARSAYILAN }, ...g };
         }
     } catch (h) { throw new Hata(paket.tekrar >= EN_AZ_TEKRAR ? "Yönetici key'i hatalı." : h.message); }
 
@@ -656,7 +676,7 @@ async function yonetimAc(paket, temel) {
     const eski = paket.surum === 1
         ? [{ id: kimlik(), html: yazi(await ac(await aes(coz64(g.icerikAnahtari)), paket.icerik, "icerik")) }]
         : await Promise.all(g.uygulamalar.map(async (u) => ({ id: u.id, ad: u.ad, html: yazi(await ac(await aes(coz64(u.a)), paket.icerikler.find((i) => i.id === u.id), "icerik2:" + u.id)) })));
-    const yeni = { yonetici: temel, tuz: paket.tuz, tekrar: paket.tekrar, token: g.token || "", repo: "", duyuru: paket.duyuru || "", sonKayit: g.sonKayit || 0, dosyalar: ["kasa.json"], uygulamalar: [] };
+    const yeni = { yonetici: temel, tuz: paket.tuz, tekrar: paket.tekrar, token: g.token || "", repo: "", duyuru: paket.duyuru || "", cihaz: { ...CIHAZ_VARSAYILAN }, sonKayit: g.sonKayit || 0, dosyalar: ["kasa.json"], uygulamalar: [] };
     const onceki = durum;
     durum = yeni; // bosDosyaAdi listeye bakar
     for (const u of eski) { const ad = u.ad || baslik(u.html) || "Uygulama"; yeni.uygulamalar.push(uygulamaYap(ad, u.html, u.id)); }
@@ -959,11 +979,12 @@ function keyAc(k, yeni = false) {
     uygKutulari("kp-uyg", k.uyg.length ? k.uyg : tekUygulama());
     $("kp-sil").hidden = yeni;
     $("kp-hata").textContent = "";
-    kalanCiz();
+    kalanCiz(); gucCiz();
     $("key-pencere").showModal();
     $("key-pencere").scrollTop = 0;
     if (yeni) $("kp-ad").focus();
 }
+function gucCiz() { $("kp-guc").textContent = keyGucu($("kp-key").value.trim()); }
 function kalanCiz() {
     const t = kutudan($("kp-bit").value);
     $("kp-kalan").textContent = !t ? "Boşsa süresiz." : t <= simdi() ? "Bu tarih geçmişte, key kapalı olur." : kalanYazi(t - simdi()) + ".";
@@ -975,8 +996,7 @@ function keyFormu() {
     const bas = zaman("kp-bas", acikKey.bas), bit = zaman("kp-bit", acikKey.bit);
     if (!ad) throw new Hata("Key'in kime ait olduğunu yaz.");
     if (!uyg.length) throw new Hata(durum.uygulamalar.length ? "Key'in açacağı en az bir uygulama seç." : UYG_YOK);
-    if (key.length < EN_KISA) throw new Hata(`Key en az ${EN_KISA} karakter olmalı. Kısa key'ler bilgisayarla denenerek bulunabilir.`);
-    if (new Set(key).size < 8) throw new Hata("Bu key kolay tahmin edilir. Daha farklı karakterler kullan veya \"Yenisini üret\" düğmesine bas.");
+    if (!key) throw new Hata("Key'i yaz veya \"Yenisini üret\" düğmesine bas.");
     if (durum.keyler.some((x) => x !== acikKey && x.key === key)) throw new Hata("Bu key başka birinde kullanılıyor. Her key farklı olmalı.");
     if (!$("kp-bas").validity.valid || !$("kp-bit").validity.valid) throw new Hata("Tarih eksik. Gün, ay, yıl ve saati birlikte gir.");
     if (bas && bit && bit <= bas) throw new Hata("Bitiş, başlangıçtan sonra olmalı.");
@@ -994,7 +1014,8 @@ $("key-form").addEventListener("submit", (e) => {
     } catch (h) { if (!(h instanceof Hata)) throw h; $("kp-hata").textContent = h.message; $("kp-hata").scrollIntoView({ block: "center" }); }
 });
 $("kp-vazgec").addEventListener("click", () => $("key-pencere").close());
-$("kp-uret").addEventListener("click", () => { $("kp-key").value = keyUret(); });
+$("kp-uret").addEventListener("click", () => { $("kp-key").value = keyUret(); gucCiz(); });
+$("kp-key").addEventListener("input", gucCiz);
 $("kp-bit").addEventListener("input", kalanCiz);
 $("kp-sureler").addEventListener("click", (e) => {
     const sure = e.target.dataset?.sure;
@@ -1012,19 +1033,24 @@ $("kp-sil").addEventListener("click", () => {
 // ------------------------------------------------------------ toplu işlemler
 $("toplu-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const adet = Number($("tp-adet").value), ad = $("tp-ad").value.trim() || "Key", sure = $("tp-sure").value, uyg = uygSecilen("tp-uyg");
+    const adet = Number($("tp-adet").value), ad = $("tp-ad").value.trim() || "Key", sure = $("tp-sure").value, uyg = uygSecilen("tp-uyg"), uzunluk = Number($("tp-uzunluk").value);
     const hata = !uyg.length ? (durum.uygulamalar.length ? "Key'lerin açacağı en az bir uygulama seç." : UYG_YOK)
-        : !Number.isInteger(adet) || adet < 1 || adet > 100 ? "Adet 1 ile 100 arasında olmalı." : "";
+        : !Number.isInteger(adet) || adet < 1 || adet > 100 ? "Adet 1 ile 100 arasında olmalı."
+        : !Number.isInteger(uzunluk) || uzunluk < 1 || uzunluk > 60 ? "Key uzunluğu 1 ile 60 arasında olmalı."
+        : 31 ** uzunluk < 20 * (durum.keyler.length + adet) ? "Bu kadar kısa key'le birbirinden farklı yeterli key üretilemez. Uzunluğu artır." : "";
     $("tp-hata").textContent = hata;
     if (hata) return;
+    const varOlan = new Set(durum.keyler.map((k) => k.key));
+    const farkliKey = () => { let k; do k = keyUret(uzunluk); while (varOlan.has(k)); varOlan.add(k); return k; };
     const adlar = new Set(durum.keyler.map((k) => k.ad)), bit = sure ? sureEkle(simdi(), sure) : null;
     for (let i = 0, n = 1; i < adet; n++) {
         if (adlar.has(`${ad} ${n}`)) continue;
-        durum.keyler.push(yeniKey({ ad: `${ad} ${n}`, bit, uyg: [...uyg] })); i++;
+        durum.keyler.push(yeniKey({ ad: `${ad} ${n}`, key: farkliKey(), bit, uyg: [...uyg] })); i++;
     }
     $("toplu-pencere").close();
     isaretle(); ciz(); onHesapla();
 });
+$("tp-uzunluk").addEventListener("input", (e) => { const n = Number(e.target.value); $("tp-guc").textContent = n >= 1 && n <= 60 ? keyGucu("a2b3c4d5e6f7g8h9jkmnpqrstuvwxyz".repeat(2).slice(0, n)) : ""; });
 $("tp-vazgec").addEventListener("click", () => $("toplu-pencere").close());
 $("hepsini-sec").addEventListener("change", (e) => {
     for (const k of suzulen()) secili[e.target.checked ? "add" : "delete"](k.id);
@@ -1233,11 +1259,18 @@ async function zipIndir() {
     sonuc(degisti || sil ? `Zip'i aç ve içindeki dosyaları repoya yükle.${sil} Yükledikten bir iki dakika sonra bu sayfayı yenile.` : "Yedek indirildi.", "tamam");
 }
 
+// "Cihaz ile giriş" bölümündeki ayarlar
+function cihazFormu() {
+    let uuid = $("ch-uuid").value.trim().toLowerCase().replace(/^0x/, "");
+    if (/^[0-9a-f]{4}$/.test(uuid)) uuid = `0000${uuid}-0000-1000-8000-00805f9b34fb`;
+    if (uuid && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(uuid)) throw new Hata("\"Cihaz ile giriş\" bölümündeki servis UUID'si hatalı. Cihaz yazılımındaki UUID'yi aynen yaz veya kutuyu boş bırak.");
+    return { acik: $("ch-acik").checked, ad: $("ch-ad").value.trim(), uuid };
+}
+
 async function calistir(d, is) {
     d.disabled = $("ekran-panel").inert = true; // kayıt sürerken yapılan değişiklik kaybolmasın
     sonuc("", "");
-    durum.duyuru = $("duyuru").value.trim();
-    try { await is(); }
+    try { durum.duyuru = $("duyuru").value.trim(); durum.cihaz = cihazFormu(); await is(); }
     catch (h) {
         if (!(h instanceof Hata)) console.error(h);
         bildir("Kaydedilmedi.", "hata");
@@ -1251,6 +1284,7 @@ function panelDoldur() {
     cihazBilgi();
     $("cikis-adresi").textContent = siteAdresi() + "?cikis";
     $("duyuru").value = durum.duyuru;
+    $("ch-acik").checked = durum.cihaz.acik; $("ch-ad").value = durum.cihaz.ad; $("ch-uuid").value = durum.cihaz.uuid;
     ciz();
     $("repo").value ||= durum.repo || repoTahmin();
     $("token").value ||= durum.token;
@@ -1315,7 +1349,7 @@ $("uyg-dosya").addEventListener("click", () => dosyaIste("dosya", null));
 $("uyg-klasor").addEventListener("click", () => dosyaIste("klasor", null));
 $("klasor").addEventListener("change", (e) => icerikSec(e.target, true));
 $("dosya").addEventListener("change", (e) => icerikSec(e.target, false));
-$("duyuru").addEventListener("input", isaretle);
+for (const id of ["duyuru", "ch-acik", "ch-ad", "ch-uuid"]) $(id).addEventListener("input", isaretle);
 $("kaydet").addEventListener("click", (e) => calistir(e.currentTarget, githubaKaydet));
 $("zip-indir").addEventListener("click", (e) => calistir(e.currentTarget, zipIndir));
 $("yonetici-degistir").addEventListener("click", () => yoneticiGoster((temel) => {
@@ -1334,7 +1368,7 @@ $("unut").addEventListener("click", async (e) => {
     await hatirlamayiUygula();
     try { await girisleriUnut(); } catch { /* saklanmış bir şey yok */ }
     d.textContent = "Unutuldu";
-    setTimeout(() => { d.textContent = "Bu cihazda hatırlanan key'leri unut"; }, 2000);
+    setTimeout(() => { d.textContent = "Bu tarayıcıda hatırlanan key'leri unut"; }, 2000);
 });
 addEventListener("beforeunload", (e) => { if (degisti) e.preventDefault(); });
 setInterval(() => { if (durum && !document.hidden && !$("ekran-panel").hidden) { ozetCiz(); if (!$("satirlar").contains(document.activeElement)) keyleriCiz(); } }, 30000);
@@ -1359,7 +1393,7 @@ addEventListener("pageshow", (e) => { if (e.persisted && durum && !hatirla) loca
     if (sunucu) fark = sunucu - Date.now();
     if (y.status === 404) {
         yoneticiGoster((temel) => {
-            durum = { yonetici: temel, tuz: yaz64(rastgele(16)), tekrar: EN_AZ_TEKRAR, token: "", repo: "", duyuru: "", sonKayit: 0, dosyalar: [], keyler: [], uygulamalar: [] };
+            durum = { yonetici: temel, tuz: yaz64(rastgele(16)), tekrar: EN_AZ_TEKRAR, token: "", repo: "", duyuru: "", cihaz: { ...CIHAZ_VARSAYILAN }, sonKayit: 0, dosyalar: [], keyler: [], uygulamalar: [] };
             const u = uygulamaYap("Örnek uygulama", ORNEK);
             durum.uygulamalar.push(u); durum.keyler.push(yeniKey({ ad: "Ben", uyg: [u.id] }));
             panelAc(); isaretle();
@@ -1378,7 +1412,7 @@ addEventListener("pageshow", (e) => { if (e.persisted && durum && !hatirla) loca
     if (temel) {
         bildir("Yönetim açılıyor.");
         try { await girisYap(temel); return; }
-        catch { bildir(""); $("giris-hata").textContent = "Bu cihazda hatırlanan yönetici key'i bu dosyayı açmıyor. Az önce değiştirdiysen bir iki dakika bekleyip sayfayı yenile, değilse key'i yeniden yaz."; }
+        catch { bildir(""); $("giris-hata").textContent = "Bu tarayıcıda hatırlanan yönetici key'i bu dosyayı açmıyor. Az önce değiştirdiysen bir iki dakika bekleyip sayfayı yenile, değilse key'i yeniden yaz."; }
     }
     ekran("giris");
     $("yonetici").focus();
